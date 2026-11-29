@@ -8,7 +8,7 @@ Sanity Check Script for Multi-layer HP E-prop (`train.py`).
 
 Usage:
     python3 sanity_check.py --mode sine --n_layers 6 --n_hidden 128 --t_delay 10.0
-    python3 sanity_check.py --mode timit_overfit --feature_type fbank --n_layers 6 --n_hidden 128 --t_delay 10.0 --rec_sparsity 0.90 --c_reg 20.0 --lr 0.0005 --steps 100
+    python3 sanity_check.py --mode timit_overfit --feature_type fbank --input_scale 0.1 --n_layers 6 --n_hidden 128 --t_delay 10.0 --rec_sparsity 0.90 --c_reg 20.0 --lr 0.0005 --steps 100
 """
 
 from __future__ import annotations
@@ -98,10 +98,15 @@ def run_overfit_loop(
     log_every: int,
     exp_name: str,
     plot_path: str,
+    input_scale: float = 1.0,
 ) -> None:
     """同一バッチに対して指定ステップ数の学習を行い、全層の Loss と発火率の推移を検証する"""
     cfg = model.cfg
     L = cfg.n_layers
+
+    # 入力スケーリングの適用
+    if input_scale != 1.0:
+        feats = feats * input_scale
 
     history: Dict[str, List[float]] = {"loss_reg": []}
     for k in range(L):
@@ -116,7 +121,8 @@ def run_overfit_loop(
 
     print(f"\n=== Running {exp_name} ({L} layers) ===")
     print(
-        f"Input shape: {tuple(feats.shape)} | Device: {cfg.device} | "
+        f"Input shape: {tuple(feats.shape)} | input_scale={input_scale:g} "
+        f"(std={feats.std().item():.4f}) | Device: {cfg.device} | "
         f"sizes={cfg.layer_sizes} | tau_mem={[round(x, 1) for x in cfg.tau_mems]} | "
         f"tau_r={cfg.tau_r}, tau_d={cfg.tau_d} | "
         f"lr={cfg.lr}, c_reg={cfg.c_reg}, rec_sparsity={cfg.rec_sparsity:.3f}, "
@@ -180,7 +186,7 @@ def run_overfit_loop(
         history=history,
         n_layers=L,
         f_target_hz=cfg.f_target_hz,
-        title=f"HP E-prop Sanity Check: {exp_name} ({L}L, {update_info}, sparsity={cfg.rec_sparsity:g})",
+        title=f"HP E-prop Sanity Check: {exp_name} ({L}L, scale={input_scale:g}, {update_info}, sparsity={cfg.rec_sparsity:g})",
         out_path=plot_path,
     )
 
@@ -197,10 +203,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--timit_dir",
         type=str,
-        default="/home/keitaro-sunagawa/Master-Research/TIMIT",
+        default="/home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/datasets",
         help="Path to processed TIMIT directory",
     )
     parser.add_argument("--feature_type", type=str, default="mfcc", choices=["mfcc", "fbank"])
+    parser.add_argument("--input_scale", type=float, default=1.0, help="Scaling factor applied to input features")
     parser.add_argument("--n_layers", type=int, default=2, help="Number of cortical layers (e.g., 2, 6, 8)")
     parser.add_argument("--n_hidden", type=int, default=128, help="Neurons per cortical layer")
     parser.add_argument("--batch_size", type=int, default=4, help="Batch size")
@@ -261,6 +268,7 @@ def main() -> None:
             log_every=args.log_every,
             exp_name="Synthetic Sine Wave",
             plot_path=f"sanity_check_sine_{cfg.n_layers}L.png",
+            input_scale=args.input_scale,
         )
 
     if args.mode in ("timit_overfit", "both"):
@@ -281,6 +289,7 @@ def main() -> None:
             log_every=args.log_every,
             exp_name=f"TIMIT 1-Batch Overfit ({cfg.feature_type})",
             plot_path=timit_plot_path,
+            input_scale=args.input_scale,
         )
 
 

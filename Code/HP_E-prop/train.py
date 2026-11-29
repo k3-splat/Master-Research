@@ -49,7 +49,7 @@ class HPEPropConfig:
     """多層 HP E-prop (Hierarchical Predictive E-prop) のハイパーパラメータ管理用 dataclass"""
 
     # データセット設定 (encoder.py の出力形式に対応)
-    processed_timit_dir: str = "/home/keitaro-sunagawa/Master-Research/TIMIT"
+    processed_timit_dir: str = "/home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/datasets"
     feature_type: str = "fbank"  # "mfcc" (39次元) または "fbank" (123次元)
 
     # ネットワーク構造 (入力次元, 層数, 各層ニューロン数)
@@ -759,8 +759,8 @@ class HPEPropNetwork(nn.Module):
 def build_timit_dataloaders(cfg: HPEPropConfig) -> Tuple[DataLoader, Optional[DataLoader]]:
     """encoder.py で前処理された TIMIT データセットから DataLoader を構築する"""
     device = torch.device(cfg.device)
-    train_dir = os.path.join(cfg.processed_timit_dir, "train_pickle")
-    dev_dir = os.path.join(cfg.processed_timit_dir, "develop_pickle")
+    train_dir = os.path.join(cfg.processed_timit_dir, "train")
+    dev_dir = os.path.join(cfg.processed_timit_dir, "develop")
 
     train_dataset = TimitProcessedDataset(train_dir, feature_type=cfg.feature_type)
     train_loader = DataLoader(
