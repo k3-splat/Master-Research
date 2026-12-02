@@ -3,9 +3,10 @@
 LaTeX/*
 !LaTeX/*.pdf
 /xmlOfRepositories
+
 /Spike_TIMIT
 /TIMIT
 /Code/eligibility_propagation/Figure_2_TIMIT/dataset
 /Code/HP_E-prop/datasets
+
 AGENTS.md
-Code/eligibility_propagation/Figure_2_TIMIT/results/
