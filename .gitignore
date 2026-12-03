@@ -7,6 +7,10 @@ LaTeX/*
 /Spike_TIMIT
 /TIMIT
 /Code/eligibility_propagation/Figure_2_TIMIT/dataset
-/Code/HP_E-prop/datasets
+/Code/HP_E-prop/data
 
 AGENTS.md
+
+Code/HP_E-prop/runs/
+Code/HP_E-prop/checkpoints/
+*.pt

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Sanity Check Script for Multi-layer HP E-prop (`train.py`).
+Sanity Check Script for Multi-layer HP E-prop (`model.py` + `dataset.py`).
 
 1. sine          : 合成正弦波データを用いたモデル単体の Loss 減少確認
 2. timit_overfit : TIMIT の最初の1バッチのみを用いた過学習テスト
 
 Usage:
-    python3 sanity_check.py --mode sine --n_layers 6 --n_hidden 128 --t_delay 10.0
-    python3 sanity_check.py --mode timit_overfit --feature_type fbank --input_scale 0.1 --n_layers 6 --n_hidden 128 --t_delay 10.0 --rec_sparsity 0.90 --c_reg 20.0 --lr 0.0005 --steps 100
+    python3 src/sanity_check.py --mode sine --n_layers 6 --n_hidden 128 --t_delay 10.0
+    python3 src/sanity_check.py --mode timit_overfit --feature_type fbank --input_scale 0.1 --n_layers 6 --n_hidden 128 --t_delay 10.0 --rec_sparsity 0.90 --c_reg 20.0 --lr 0.0005 --steps 100
 """
 
 from __future__ import annotations
@@ -16,14 +16,15 @@ from __future__ import annotations
 import argparse
 import math
 import time
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import torch
 
-from train import HPEPropConfig, HPEPropNetwork, build_timit_dataloaders
+from dataset import build_timit_dataloaders
+from model import HPEPropConfig, HPEPropNetwork
 
 
 def generate_synthetic_sine_batch(
@@ -32,7 +33,7 @@ def generate_synthetic_sine_batch(
     n_in: int,
     device: str,
     dtype: torch.dtype = torch.float32,
-) -> tuple[torch.Tensor, torch.Tensor]:
+) -> Tuple[torch.Tensor, torch.Tensor]:
     """各次元で周波数・位相を少しずらした合成正弦波バッチを生成する"""
     t = torch.linspace(0.0, 2.0 * math.pi, steps=num_frames, device=device, dtype=dtype)
     feats = torch.zeros((batch_size, num_frames, n_in), device=device, dtype=dtype)
@@ -98,15 +99,13 @@ def run_overfit_loop(
     log_every: int,
     exp_name: str,
     plot_path: str,
-    input_scale: float = 1.0,
 ) -> None:
     """同一バッチに対して指定ステップ数の学習を行い、全層の Loss と発火率の推移を検証する"""
     cfg = model.cfg
     L = cfg.n_layers
 
-    # 入力スケーリングの適用
-    if input_scale != 1.0:
-        feats = feats * input_scale
+    # 統計表示用（実際のスケーリングは model.forward_batch 内で適用される）
+    scaled_std = (feats * cfg.input_scale).std().item()
 
     history: Dict[str, List[float]] = {"loss_reg": []}
     for k in range(L):
@@ -121,8 +120,8 @@ def run_overfit_loop(
 
     print(f"\n=== Running {exp_name} ({L} layers) ===")
     print(
-        f"Input shape: {tuple(feats.shape)} | input_scale={input_scale:g} "
-        f"(std={feats.std().item():.4f}) | Device: {cfg.device} | "
+        f"Input shape: {tuple(feats.shape)} | input_scale={cfg.input_scale:g} "
+        f"(scaled std={scaled_std:.4f}) | Device: {cfg.device} | "
         f"sizes={cfg.layer_sizes} | tau_mem={[round(x, 1) for x in cfg.tau_mems]} | "
         f"tau_r={cfg.tau_r}, tau_d={cfg.tau_d} | "
         f"lr={cfg.lr}, c_reg={cfg.c_reg}, rec_sparsity={cfg.rec_sparsity:.3f}, "
@@ -186,12 +185,13 @@ def run_overfit_loop(
         history=history,
         n_layers=L,
         f_target_hz=cfg.f_target_hz,
-        title=f"HP E-prop Sanity Check: {exp_name} ({L}L, scale={input_scale:g}, {update_info}, sparsity={cfg.rec_sparsity:g})",
+        title=f"HP E-prop Sanity Check: {exp_name} ({L}L, scale={cfg.input_scale:g}, {update_info}, sparsity={cfg.rec_sparsity:g})",
         out_path=plot_path,
     )
 
 
 def parse_args() -> argparse.Namespace:
+    default_cfg = HPEPropConfig()
     parser = argparse.ArgumentParser(description="Sanity check for Multi-layer HP E-prop.")
     parser.add_argument(
         "--mode",
@@ -203,10 +203,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--timit_dir",
         type=str,
-        default="/home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/datasets",
+        default=default_cfg.processed_timit_dir,
         help="Path to processed TIMIT directory",
     )
-    parser.add_argument("--feature_type", type=str, default="mfcc", choices=["mfcc", "fbank"])
+    parser.add_argument("--feature_type", type=str, default="fbank", choices=["mfcc", "fbank"])
     parser.add_argument("--input_scale", type=float, default=1.0, help="Scaling factor applied to input features")
     parser.add_argument("--n_layers", type=int, default=2, help="Number of cortical layers (e.g., 2, 6, 8)")
     parser.add_argument("--n_hidden", type=int, default=128, help="Neurons per cortical layer")
@@ -235,6 +235,7 @@ def main() -> None:
     cfg = HPEPropConfig(
         processed_timit_dir=args.timit_dir,
         feature_type=args.feature_type,
+        input_scale=args.input_scale,
         n_layers=args.n_layers,
         n_hidden=args.n_hidden,
         rec_sparsity=args.rec_sparsity,
@@ -246,13 +247,14 @@ def main() -> None:
         c_reg=args.c_reg,
         seed=args.seed,
     )
+    device = torch.device(cfg.device)
 
     if args.mode in ("sine", "both"):
         torch.manual_seed(cfg.seed)
         if torch.cuda.is_available():
             torch.cuda.manual_seed_all(cfg.seed)
 
-        model_sine = HPEPropNetwork(cfg).to(cfg.device)
+        model_sine = HPEPropNetwork(cfg).to(device)
         feats_sine, mask_sine = generate_synthetic_sine_batch(
             batch_size=cfg.batch_size,
             num_frames=args.sine_frames,
@@ -268,7 +270,6 @@ def main() -> None:
             log_every=args.log_every,
             exp_name="Synthetic Sine Wave",
             plot_path=f"sanity_check_sine_{cfg.n_layers}L.png",
-            input_scale=args.input_scale,
         )
 
     if args.mode in ("timit_overfit", "both"):
@@ -276,10 +277,17 @@ def main() -> None:
         if torch.cuda.is_available():
             torch.cuda.manual_seed_all(cfg.seed)
 
-        train_loader, _ = build_timit_dataloaders(cfg)
-        feats_timit, _labels, mask_timit = next(iter(train_loader))
+        train_loader, _dev_loader, _test_loader = build_timit_dataloaders(
+            processed_dir=cfg.processed_timit_dir,
+            feature_type=cfg.feature_type,
+            batch_size=cfg.batch_size,
+            seed=cfg.seed,
+        )
+        batch = next(iter(train_loader))
+        feats_timit = batch["features"].to(device)
+        mask_timit = batch["mask"].to(device)
 
-        model_timit = HPEPropNetwork(cfg).to(cfg.device)
+        model_timit = HPEPropNetwork(cfg).to(device)
         timit_plot_path = f"sanity_check_timit_{cfg.feature_type}_{cfg.n_layers}L.png"
         run_overfit_loop(
             model=model_timit,
@@ -289,7 +297,6 @@ def main() -> None:
             log_every=args.log_every,
             exp_name=f"TIMIT 1-Batch Overfit ({cfg.feature_type})",
             plot_path=timit_plot_path,
-            input_scale=args.input_scale,
         )
 
 

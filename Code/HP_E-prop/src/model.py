@@ -1,33 +1,23 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Multi-layer Hierarchical Predictive E-prop (HP E-prop) Full Training Script for TIMIT.
-Supports arbitrary cortical layers, timestamped unique save directories,
-checkpointing (compatible with `eval_ctc.py`), resume training, LR scheduling,
-JSON config/history logging, and learning curve plotting.
-Requires `encoder.py` in the same directory or Python path.
+Core Model Definitions for Multi-layer Hierarchical Predictive E-prop (HP E-prop).
+
+Contains:
+  - HPEPropConfig
+  - EligibilityTrace2D
+  - HPEPropLayer
+  - HPEPropNetwork
 """
 
 from __future__ import annotations
 
-import argparse
-import json
 import math
-import os
-import sys
-import time
-from dataclasses import asdict, dataclass, field
-from datetime import datetime
+from dataclasses import asdict, dataclass, field, fields
 from typing import Any, Dict, List, Optional, Tuple
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import torch
 import torch.nn as nn
-from torch.utils.data import DataLoader
-
-from encoder import TimitProcessedDataset, timit_collate_fn
 
 
 def _geomspace(start: float, stop: float, num: int) -> Tuple[float, ...]:
@@ -44,13 +34,24 @@ def _linspace(start: float, stop: float, num: int) -> Tuple[float, ...]:
     return tuple(float(start + step * i) for i in range(num))
 
 
+def _parse_dtype(val: Any) -> torch.dtype:
+    if isinstance(val, torch.dtype):
+        return val
+    if isinstance(val, str):
+        name = val.replace("torch.", "")
+        if hasattr(torch, name):
+            return getattr(torch, name)
+    return torch.float32
+
+
 @dataclass
 class HPEPropConfig:
     """多層 HP E-prop (Hierarchical Predictive E-prop) のハイパーパラメータ管理用 dataclass"""
 
-    # データセット設定 (encoder.py の出力形式に対応)
-    processed_timit_dir: str = "/home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/datasets"
-    feature_type: str = "fbank"  # "mfcc" (39次元) または "fbank" (123次元)
+    # データセット設定 (preprocess_timit.py / dataset.py の出力形式に対応)
+    processed_timit_dir: str = "/home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/data/processed/timit_v1"
+    feature_type: str = "fbank"             # "mfcc" (39次元) または "fbank" (123次元)
+    input_scale: float = 1.0                # 入力特徴量へ掛けるスケール係数 (forward_batch 内で一貫適用)
 
     # ネットワーク構造 (入力次元, 層数, 各層ニューロン数)
     n_in: int = 123                         # __post_init__ で feature_type に合わせて自動設定
@@ -100,7 +101,7 @@ class HPEPropConfig:
     seed: int = 42
 
     # チェックポイント・ログ保存設定
-    save_dir: str = "./checkpoints/hp_eprop"
+    save_dir: str = "./runs/hp_eprop"
     save_every: int = 5                     # 指定エポックごとに epoch_XX.pt を保存 (0 で無効)
     resume: str = ""                        # 学習を再開するチェックポイントパス
 
@@ -120,6 +121,7 @@ class HPEPropConfig:
             raise ValueError(f"n_layers must be >= 1, got {self.n_layers}.")
 
         if self.layer_sizes is not None:
+            self.layer_sizes = tuple(int(x) for x in self.layer_sizes)
             if len(self.layer_sizes) != self.n_layers:
                 raise ValueError(
                     f"len(layer_sizes) ({len(self.layer_sizes)}) must match n_layers ({self.n_layers})."
@@ -130,6 +132,8 @@ class HPEPropConfig:
         if not (0.0 <= self.rec_sparsity < 1.0):
             raise ValueError(f"rec_sparsity must be in [0.0, 1.0), got {self.rec_sparsity}.")
 
+        self.dtype = _parse_dtype(self.dtype)
+
     def to_serializable_dict(self) -> Dict[str, Any]:
         d = asdict(self)
         d["dtype"] = str(self.dtype)
@@ -137,6 +141,19 @@ class HPEPropConfig:
         d["tau_alifs"] = list(self.tau_alifs)
         d["alif_ratios"] = list(self.alif_ratios)
         return d
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any], device: Optional[str] = None) -> "HPEPropConfig":
+        """チェックポイントや config.json の辞書から HPEPropConfig を安全に復元する"""
+        valid_keys = {f.name for f in fields(cls)}
+        filtered = {k: v for k, v in data.items() if k in valid_keys}
+        if "dtype" in filtered:
+            filtered["dtype"] = _parse_dtype(filtered["dtype"])
+        if "layer_sizes" in filtered and filtered["layer_sizes"] is not None:
+            filtered["layer_sizes"] = tuple(int(x) for x in filtered["layer_sizes"])
+        if device is not None:
+            filtered["device"] = device
+        return cls(**filtered)
 
     @property
     def frame_repeat_steps(self) -> int:
@@ -514,16 +531,21 @@ class HPEPropNetwork(nn.Module):
         return_spikes: bool = False,
     ) -> Dict[str, torch.Tensor]:
         """
-        encoder.py の DataLoader 出力形式:
+        dataset.py の DataLoader 出力形式:
             features: (batch_size, num_frames, n_in)
             mask:     (batch_size, num_frames)  [1.0: 有効, 0.0: パディング]
-        を受け取り、各フレームを frame_repeat_steps 連続提示して順伝播・オンライン学習を実行する。
+        を受け取り、cfg.input_scale を適用した上で各フレームを frame_repeat_steps 連続提示し、
+        順伝播・オンライン学習を実行する。
         更新間隔は cfg.update_interval_steps に従う (None ならバッチ末尾で1回更新)。
         """
         cfg = self.cfg
         L = self.n_layers
         repeat_steps = cfg.frame_repeat_steps
         update_steps = cfg.update_interval_steps
+
+        # 入力スケーリング (非破壊的に適用)
+        if cfg.input_scale != 1.0:
+            features = features * cfg.input_scale
 
         x_seq = features.repeat_interleave(repeat_steps, dim=1)
         batch_size, seq_len, _ = x_seq.shape
@@ -754,361 +776,3 @@ class HPEPropNetwork(nn.Module):
                 result[f"spikes_l{k + 1}"] = spikes_out[k]
 
         return result
-
-
-def build_timit_dataloaders(cfg: HPEPropConfig) -> Tuple[DataLoader, Optional[DataLoader]]:
-    """encoder.py で前処理された TIMIT データセットから DataLoader を構築する"""
-    device = torch.device(cfg.device)
-    train_dir = os.path.join(cfg.processed_timit_dir, "train")
-    dev_dir = os.path.join(cfg.processed_timit_dir, "develop")
-
-    train_dataset = TimitProcessedDataset(train_dir, feature_type=cfg.feature_type)
-    train_loader = DataLoader(
-        train_dataset,
-        batch_size=cfg.batch_size,
-        shuffle=True,
-        collate_fn=lambda b: timit_collate_fn(b, device),
-    )
-
-    dev_loader: Optional[DataLoader] = None
-    if os.path.isdir(dev_dir):
-        dev_dataset = TimitProcessedDataset(dev_dir, feature_type=cfg.feature_type)
-        dev_loader = DataLoader(
-            dev_dataset,
-            batch_size=cfg.batch_size,
-            shuffle=False,
-            collate_fn=lambda b: timit_collate_fn(b, device),
-        )
-
-    return train_loader, dev_loader
-
-
-def save_checkpoint(
-    path: str,
-    model: HPEPropNetwork,
-    epoch: int,
-    best_metric: float,
-    cfg: HPEPropConfig,
-) -> None:
-    """モデル・オプティマイザ・ハイパーパラメータをチェックポイントとして保存する (eval_ctc.py 互換)"""
-    payload = {
-        "epoch": epoch,
-        "best_metric": best_metric,
-        "model_state_dict": model.state_dict(),
-        "optimizer_state_dict": model.optimizer.state_dict(),
-        "config": cfg.to_serializable_dict(),
-    }
-    torch.save(payload, path)
-
-
-def save_training_curves(
-    history: Dict[str, List[float]],
-    n_layers: int,
-    f_target_hz: float,
-    out_path: str,
-) -> None:
-    """Train/Dev の予測誤差・発火率正則化損失・平均発火率の推移をプロット保存する"""
-    epochs = history["epoch"]
-    if not epochs:
-        return
-
-    fig, axes = plt.subplots(3, 1, figsize=(9, 10), sharex=True)
-
-    # 1. Input prediction error E0 (Train vs Dev)
-    axes[0].plot(epochs, history["train_e0"], marker="o", markersize=3, label="Train E0")
-    if history.get("dev_e0"):
-        axes[0].plot(epochs, history["dev_e0"], marker="s", markersize=3, linestyle="--", label="Dev E0")
-    axes[0].set_ylabel("Input Pred Loss (E0)")
-    axes[0].set_title(f"HP E-prop Training Curves ({n_layers} layers)")
-    axes[0].legend()
-    axes[0].grid(True, alpha=0.3)
-
-    # 2. Higher-layer prediction errors E1..E_{L-1} & Reg loss
-    for k in range(1, n_layers):
-        axes[1].plot(epochs, history[f"train_e{k}"], label=f"Train E{k}")
-    axes[1].plot(epochs, history["train_reg"], linestyle=":", color="black", label="Train Reg")
-    axes[1].set_ylabel("Higher E / Reg Loss")
-    axes[1].legend(ncol=min(4, n_layers), fontsize=8)
-    axes[1].grid(True, alpha=0.3)
-
-    # 3. Firing rates per layer
-    for k in range(n_layers):
-        axes[2].plot(epochs, history[f"train_fr_l{k + 1}"], label=f"FR L{k + 1} [Hz]")
-    axes[2].axhline(f_target_hz, color="red", linestyle="--", linewidth=1.0, label=f"Target ({f_target_hz:.1f} Hz)")
-    axes[2].set_xlabel("Epoch")
-    axes[2].set_ylabel("Firing Rate [Hz]")
-    axes[2].legend(ncol=min(4, n_layers + 1), fontsize=8)
-    axes[2].grid(True, alpha=0.3)
-
-    plt.tight_layout()
-    plt.savefig(out_path, dpi=150)
-    plt.close(fig)
-
-
-def train_timit(cfg: HPEPropConfig) -> HPEPropNetwork:
-    """TIMIT データセットを用いた多層 HP E-prop の自己教師あり本学習ループ"""
-    torch.manual_seed(cfg.seed)
-    if torch.cuda.is_available():
-        torch.cuda.manual_seed_all(cfg.seed)
-
-    # 新規学習時は save_dir に実行日時を付与してユニーク化 (--resume 時は既存ディレクトリをそのまま使用)
-    run_timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    if not cfg.resume:
-        base_dir = cfg.save_dir.rstrip("/\\")
-        cfg.save_dir = f"{base_dir}_{run_timestamp}"
-
-    os.makedirs(cfg.save_dir, exist_ok=True)
-
-    # 再現用のハイパーパラメータ・実行環境・コマンドを config.json に保存
-    config_payload = cfg.to_serializable_dict()
-    config_payload["run_timestamp"] = run_timestamp
-    config_payload["command"] = " ".join(sys.argv)
-    config_payload["torch_version"] = torch.__version__
-    config_payload["cuda_available"] = torch.cuda.is_available()
-    if torch.cuda.is_available():
-        config_payload["cuda_device_name"] = torch.cuda.get_device_name(0)
-
-    config_path = os.path.join(cfg.save_dir, "config.json")
-    with open(config_path, "w", encoding="utf-8") as f:
-        json.dump(config_payload, f, indent=2, ensure_ascii=False)
-
-    L = cfg.n_layers
-    upd_desc = (
-        f"{cfg.update_interval_steps * cfg.dt:g}ms"
-        if cfg.update_interval_steps is not None
-        else "end-of-batch"
-    )
-    print(
-        f"Initializing {L}-layer HP E-prop on {cfg.device} | "
-        f"feature={cfg.feature_type} (dim={cfg.n_in}) | "
-        f"sizes={cfg.layer_sizes} | rec_sparsity={cfg.rec_sparsity} | "
-        f"tau_mem={[round(x, 1) for x in cfg.tau_mems]} | "
-        f"tau_alif={[round(x, 1) for x in cfg.tau_alifs]} | "
-        f"tau_r={cfg.tau_r}, tau_d={cfg.tau_d} | "
-        f"update={upd_desc} | batch_size={cfg.batch_size} | "
-        f"lr={cfg.lr}, c_reg={cfg.c_reg}, f_target={cfg.f_target_hz}Hz | "
-        f"save_dir={cfg.save_dir}"
-    )
-
-    train_loader, dev_loader = build_timit_dataloaders(cfg)
-    model = HPEPropNetwork(cfg).to(cfg.device)
-
-    start_epoch = 1
-    best_metric = float("inf")
-
-    history: Dict[str, List[float]] = {
-        "epoch": [],
-        "lr": [],
-        "train_reg": [],
-        "dev_reg": [],
-        "epoch_sec": [],
-    }
-    for k in range(L):
-        history[f"train_e{k}"] = []
-        history[f"train_fr_l{k + 1}"] = []
-        history[f"dev_e{k}"] = []
-        history[f"dev_fr_l{k + 1}"] = []
-
-    history_path = os.path.join(cfg.save_dir, "history.json")
-
-    if cfg.resume:
-        ckpt = torch.load(cfg.resume, map_location=cfg.device)
-        model.load_state_dict(ckpt["model_state_dict"])
-        if "optimizer_state_dict" in ckpt:
-            model.optimizer.load_state_dict(ckpt["optimizer_state_dict"])
-        start_epoch = int(ckpt.get("epoch", 0)) + 1
-        best_metric = float(ckpt.get("best_metric", float("inf")))
-        if os.path.isfile(history_path):
-            with open(history_path, "r", encoding="utf-8") as f:
-                history = json.load(f)
-        print(f"[Resumed] {cfg.resume} (starting from epoch {start_epoch}, best_metric={best_metric:.5f})")
-
-    for epoch in range(start_epoch, cfg.epochs + 1):
-        t_ep = time.time()
-
-        # 学習率減衰 (指定時)
-        if cfg.lr_decay_every > 0 and epoch > 1 and (epoch - 1) % cfg.lr_decay_every == 0:
-            for pg in model.optimizer.param_groups:
-                pg["lr"] *= cfg.lr_decay
-            print(f"[LR Decay] Epoch {epoch:02d} -> lr={model.optimizer.param_groups[0]['lr']:.6g}")
-
-        current_lr = model.optimizer.param_groups[0]["lr"]
-
-        # --- Training ---
-        tr_e = [0.0 for _ in range(L)]
-        tr_fr = [0.0 for _ in range(L)]
-        tr_reg = 0.0
-        num_batches = len(train_loader)
-
-        for batch_idx, (feats, _labels, mask) in enumerate(train_loader, start=1):
-            out = model.forward_batch(feats, mask=mask, train=True, return_spikes=False)
-            for k in range(L):
-                tr_e[k] += out[f"loss_e{k}"].item()
-                tr_fr[k] += out[f"fr_l{k + 1}_hz"].item()
-            tr_reg += out["loss_reg"].item()
-
-            if batch_idx % 50 == 0 or batch_idx == num_batches:
-                elapsed = time.time() - t_ep
-                sec_per_batch = elapsed / batch_idx
-                e_str = " | ".join(f"E{k}:{out[f'loss_e{k}'].item():.4f}" for k in range(L))
-                fr_str = ", ".join(f"L{k + 1}:{out[f'fr_l{k + 1}_hz'].item():.1f}" for k in range(L))
-                print(
-                    f"  Epoch {epoch:02d} [{batch_idx:04d}/{num_batches:04d}] ({sec_per_batch:.2f}s/b) | "
-                    f"{e_str} | Reg:{out['loss_reg'].item():.5f} | FR[Hz]({fr_str})"
-                )
-
-        tr_e = [v / max(1, num_batches) for v in tr_e]
-        tr_fr = [v / max(1, num_batches) for v in tr_fr]
-        tr_reg /= max(1, num_batches)
-
-        # --- Validation ---
-        has_dev = dev_loader is not None and len(dev_loader) > 0
-        dv_e = [0.0 for _ in range(L)]
-        dv_fr = [0.0 for _ in range(L)]
-        dv_reg = 0.0
-
-        if has_dev:
-            assert dev_loader is not None
-            for feats, _labels, mask in dev_loader:
-                out = model.forward_batch(feats, mask=mask, train=False, return_spikes=False)
-                for k in range(L):
-                    dv_e[k] += out[f"loss_e{k}"].item()
-                    dv_fr[k] += out[f"fr_l{k + 1}_hz"].item()
-                dv_reg += out["loss_reg"].item()
-            dv_e = [v / len(dev_loader) for v in dv_e]
-            dv_fr = [v / len(dev_loader) for v in dv_fr]
-            dv_reg /= len(dev_loader)
-
-        ep_sec = time.time() - t_ep
-
-        # --- History 記録 ---
-        history["epoch"].append(float(epoch))
-        history["lr"].append(float(current_lr))
-        history["train_reg"].append(tr_reg)
-        history["epoch_sec"].append(ep_sec)
-        for k in range(L):
-            history[f"train_e{k}"].append(tr_e[k])
-            history[f"train_fr_l{k + 1}"].append(tr_fr[k])
-        if has_dev:
-            history["dev_reg"].append(dv_reg)
-            for k in range(L):
-                history[f"dev_e{k}"].append(dv_e[k])
-                history[f"dev_fr_l{k + 1}"].append(dv_fr[k])
-
-        # --- チェックポイント保存 ---
-        monitor_metric = dv_e[0] if has_dev else tr_e[0]
-        is_best = monitor_metric < best_metric
-        if is_best:
-            best_metric = monitor_metric
-            save_checkpoint(os.path.join(cfg.save_dir, "best_model.pt"), model, epoch, best_metric, cfg)
-
-        save_checkpoint(os.path.join(cfg.save_dir, "last_model.pt"), model, epoch, best_metric, cfg)
-        if cfg.save_every > 0 and epoch % cfg.save_every == 0:
-            save_checkpoint(
-                os.path.join(cfg.save_dir, f"epoch_{epoch:02d}.pt"), model, epoch, best_metric, cfg
-            )
-
-        with open(history_path, "w", encoding="utf-8") as f:
-            json.dump(history, f, indent=2)
-        save_training_curves(
-            history, L, cfg.f_target_hz, os.path.join(cfg.save_dir, "training_curves.png")
-        )
-
-        # --- エポックサマリ表示 ---
-        e_sum_str = ", ".join(f"E{k}:{tr_e[k]:.4f}" for k in range(L))
-        fr_sum_str = ", ".join(f"L{k + 1}:{tr_fr[k]:.1f}" for k in range(L))
-        msg = (
-            f"Epoch {epoch:02d}/{cfg.epochs:02d} ({ep_sec / 60.0:.1f} min) | "
-            f"Train {e_sum_str}, Reg:{tr_reg:.5f}, FR[Hz]({fr_sum_str})"
-        )
-        if has_dev:
-            dv_str = ", ".join(f"E{k}:{dv_e[k]:.4f}" for k in range(L))
-            msg += f" | Dev {dv_str}"
-        if is_best:
-            msg += " [BEST]"
-        print(msg)
-
-    print(f"\nTraining finished. Best model saved to: {os.path.join(cfg.save_dir, 'best_model.pt')}")
-    return model
-
-
-def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Train multi-layer HP E-prop on TIMIT.")
-    parser.add_argument("--timit_dir", type=str, default="/home/keitaro-sunagawa/Master-Research/TIMIT")
-    parser.add_argument("--feature_type", type=str, default="fbank", choices=["mfcc", "fbank"])
-    parser.add_argument("--n_layers", type=int, default=4, help="Number of cortical layers (e.g., 2, 3, 4, 6)")
-    parser.add_argument("--n_hidden", type=int, default=256, help="Neurons per layer (if --layer_sizes is not set)")
-    parser.add_argument(
-        "--layer_sizes",
-        type=str,
-        default="",
-        help="Optional comma-separated sizes per layer, e.g. '256,128,128,128'",
-    )
-    parser.add_argument("--rec_sparsity", type=float, default=0.9)
-    parser.add_argument("--frame_repeat_ms", type=float, default=5.0)
-    parser.add_argument(
-        "--update_interval_ms",
-        type=float,
-        default=10.0,
-        help="Online weight update interval [ms] (<=0 for end-of-batch)",
-    )
-    parser.add_argument("--refractory_ms", type=float, default=5.0)
-    parser.add_argument("--tau_mem_min", type=float, default=10.0)
-    parser.add_argument("--tau_mem_max", type=float, default=40.0)
-    parser.add_argument("--tau_alif_min", type=float, default=100.0)
-    parser.add_argument("--tau_alif_max", type=float, default=300.0)
-    parser.add_argument("--tau_r", type=float, default=2.0)
-    parser.add_argument("--tau_d", type=float, default=5.0)
-    parser.add_argument("--c_reg", type=float, default=20.0)
-    parser.add_argument("--f_target_hz", type=float, default=10.0)
-    parser.add_argument("--batch_size", type=int, default=8)
-    parser.add_argument("--epochs", type=int, default=20)
-    parser.add_argument("--lr", type=float, default=5e-4)
-    parser.add_argument("--lr_decay_every", type=int, default=0, help="Decay LR every N epochs (0 = disabled)")
-    parser.add_argument("--lr_decay", type=float, default=0.5)
-    parser.add_argument("--save_dir", type=str, default="./checkpoints/hp_eprop")
-    parser.add_argument("--save_every", type=int, default=5)
-    parser.add_argument("--resume", type=str, default="")
-    parser.add_argument("--seed", type=int, default=42)
-    return parser.parse_args()
-
-
-if __name__ == "__main__":
-    args = parse_args()
-
-    parsed_layer_sizes: Optional[Tuple[int, ...]] = None
-    if args.layer_sizes.strip():
-        parsed_layer_sizes = tuple(int(x.strip()) for x in args.layer_sizes.split(",") if x.strip())
-        n_layers = len(parsed_layer_sizes)
-    else:
-        n_layers = args.n_layers
-
-    config = HPEPropConfig(
-        processed_timit_dir=args.timit_dir,
-        feature_type=args.feature_type,
-        n_layers=n_layers,
-        n_hidden=args.n_hidden,
-        layer_sizes=parsed_layer_sizes,
-        rec_sparsity=args.rec_sparsity,
-        frame_repeat_ms=args.frame_repeat_ms,
-        update_interval_ms=args.update_interval_ms,
-        refractory_ms=args.refractory_ms,
-        tau_mem_min=args.tau_mem_min,
-        tau_mem_max=args.tau_mem_max,
-        tau_alif_min=args.tau_alif_min,
-        tau_alif_max=args.tau_alif_max,
-        tau_r=args.tau_r,
-        tau_d=args.tau_d,
-        c_reg=args.c_reg,
-        f_target_hz=args.f_target_hz,
-        batch_size=args.batch_size,
-        epochs=args.epochs,
-        lr=args.lr,
-        lr_decay_every=args.lr_decay_every,
-        lr_decay=args.lr_decay,
-        save_dir=args.save_dir,
-        save_every=args.save_every,
-        resume=args.resume,
-        seed=args.seed,
-    )
-    train_timit(config)
