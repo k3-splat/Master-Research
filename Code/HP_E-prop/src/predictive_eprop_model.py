@@ -6,15 +6,23 @@ Predictive E-prop Model Implementation for TIMIT Comparison.
 Based on:
   Davide Noe, Hideaki Yamamoto, Yuichi Katori, Shigeo Sato (2026),
   "Predictive E-prop: A biologically inspired approach to train predictive
-  coding-based recurrent spiking neural networks" (bioRxiv 2026.02.12.705507).
+  coding-based recurrent spiking neural networks" (bioRxiv 2026.02.12.705507),
+  with exact double-exponential filtering of eligibility traces following
+  Bellec et al. (2020), "A solution to the learning dilemma for recurrent
+  networks of spiking neurons" (Supplementary Note 3).
 
 Key equations implemented:
   - Eq. (1): v^{t+1} = alpha * v^t + xi * W_in d^t + W_rec z_bar_bar^t
                        + W_fb y^t + I_bias + s^t - z^t * b^t
-  - Eq. (2): Double-exponential synaptic filter (q, z_bar_bar)
-  - Eq. (5): Broadcast alignment learning signal L_i^t = sum_k B_{ik} d_k^t / (tau_r * tau_d)
+  - Eq. (2): Double-exponential synaptic filter (q, z_bar_bar) with 1-step causal delay:
+             z_bar_bar^t = kappa_d * z_bar_bar^{t-1} + q^{t-1}
+             q^t         = kappa_r * q^{t-1} + (1 / (tau_r * tau_d)) * z^t
+  - Exact e-prop gradient with double-exponential filtered eligibility trace:
+             e_bar_bar^t = kappa_d * e_bar_bar^{t-1} + q_e^{t-1}
+             q_e^t       = kappa_r * q_e^{t-1} + (1 / (tau_r * tau_d)) * e_trace^t
+             dE/dW_rec   ~= sum_t (B d^t) * e_bar_bar^{t - delta}
   - Eq. (7)-(10): Tent surrogate gradient psi & ALIF/LIF eligibility trace e_{ij}^t
-  - Eq. (11): Output weight update dE/dW_out = sum_t d^t (z_bar_bar)^T
+  - Eq. (11): Output weight update dE/dW_out = sum_t d^t (z_bar_bar^{t - delta})^T
   - Eq. (S1)-(S3): Firing-rate homeostatic regularization every t_delay ms & weight decay
 """
 
@@ -57,7 +65,7 @@ class PredictiveEPropConfig:
     # 時間・同一入力・不応期・更新間隔・先読み予測設定 [ms / frames]
     dt: float = 1.0
     frame_repeat_ms: float = 5.0            # TIMIT 評価用: 5ms 同一入力を継続
-    pred_horizon_frames: int = 0            # 0: 論文通り 1-step 先予測, >0: 指定フレーム数先の因果的先読み
+    pred_horizon_frames: int = 0            # 0: 論文通り同時刻参照 (delta=0), >0: 指定フレーム数先の因果的先読み
     t_delay_ms: float = 10.0                # 論文の t_delay (重み更新 & 発火率正則化ウィンドウ [ms])
     refractory_ms: float = 5.0              # 論文 2.1: 5ms 不応期
 
@@ -144,8 +152,9 @@ class PredictiveEPropConfig:
 
     @property
     def pred_horizon_steps(self) -> int:
+        """出力 y^t が参照する z_bar_bar の遅延ステップ数 delta (0: 同時刻参照, >0: delta ステップ前参照)"""
         if self.pred_horizon_frames <= 0:
-            return 1
+            return 0
         return self.pred_horizon_frames * self.frame_repeat_steps
 
     @property
@@ -264,7 +273,7 @@ class PredictiveEPropNetwork(nn.Module):
         n_rec = cfg.n_rec
         repeat_steps = cfg.frame_repeat_steps
         update_steps = cfg.update_interval_steps
-        delta = cfg.pred_horizon_steps  # >= 1 (0 frames -> 1 step ahead)
+        delta = cfg.pred_horizon_steps  # 0: 同時刻参照 y^t = W_out z_bar_bar^t, >0: delta ステップ前参照
 
         if cfg.input_scale != 1.0:
             features = features * cfg.input_scale
@@ -298,7 +307,7 @@ class PredictiveEPropNetwork(nn.Module):
         ou_decay = cfg.dt / cfg.ou_tau
         ou_noise_std = cfg.ou_sigma * math.sqrt(2.0 * cfg.dt / cfg.ou_tau) if use_ou else 0.0
 
-        # 論文 Eq. (8)-(10) の適格性トレース状態 (train=True 時のみ確保)
+        # 適格性トレースおよび二重指数フィルタ済みトレース状態 (train=True 時のみ確保)
         if train:
             # LIF 成分: epsilon_{v, j}^t = alpha * epsilon_{v, j}^{t-1} + z_bar_bar_j^t
             eps_v_pre = torch.zeros((batch_size, n_rec), device=dev, dtype=dt)
@@ -306,24 +315,34 @@ class PredictiveEPropNetwork(nn.Module):
             eps_v_pre_prev2 = torch.zeros((batch_size, n_rec), device=dev, dtype=dt)
             # ALIF 成分: epsilon_{b, ij}^t (B, N_rec, N_rec)
             eps_b = torch.zeros((batch_size, n_rec, n_rec), device=dev, dtype=dt)
+            # 二重指数フィルタ済み適格性トレース: (q_e, e_bar_bar)
+            q_e = torch.zeros((batch_size, n_rec, n_rec), device=dev, dtype=dt)
+            e_bar_bar = torch.zeros((batch_size, n_rec, n_rec), device=dev, dtype=dt)
+            # 発火率正則化用の生適格性トレース累積和 (E_reg は生スパイク z^t に直接依存)
             e_sum = torch.zeros((batch_size, n_rec, n_rec), device=dev, dtype=dt)
 
             grad_w_rec = torch.zeros_like(self.w_rec)
             grad_w_out = torch.zeros_like(self.w_out)
 
-            # 先読み予測 (delta > 1) 用に e_trace のリングバッファを保持
-            if delta > 1:
-                e_trace_hist = torch.zeros((delta + 1, batch_size, n_rec, n_rec), device=dev, dtype=dt)
+            # 遅延参照 (delta > 0) 用に e_bar_bar のリングバッファを保持
+            if delta > 0:
+                e_bar_bar_hist = torch.zeros((delta + 1, batch_size, n_rec, n_rec), device=dev, dtype=dt)
             else:
-                e_trace_hist = None
+                e_bar_bar_hist = None
         else:
             eps_v_pre = eps_v_pre_prev = eps_v_pre_prev2 = None
-            eps_b = e_sum = grad_w_rec = grad_w_out = e_trace_hist = None
+            eps_b = q_e = e_bar_bar = e_sum = None
+            grad_w_rec = grad_w_out = e_bar_bar_hist = None
 
-        # z_bar_bar の遅延参照用リングバッファ (pred_horizon_steps = delta)
-        z_hist_len = delta + 1
-        z_bar_bar_hist = torch.zeros((z_hist_len, batch_size, n_rec), device=dev, dtype=dt)
-        zeros_rec = torch.zeros((batch_size, n_rec), device=dev, dtype=dt)
+        # z_bar_bar の遅延参照用リングバッファ (delta > 0 のみ使用)
+        if delta > 0:
+            z_hist_len = delta + 1
+            z_bar_bar_hist = torch.zeros((z_hist_len, batch_size, n_rec), device=dev, dtype=dt)
+            zeros_rec = torch.zeros((batch_size, n_rec), device=dev, dtype=dt)
+        else:
+            z_hist_len = 0
+            z_bar_bar_hist = None
+            zeros_rec = None
 
         # 統計・出力バッファ
         total_loss_e0 = 0.0
@@ -353,6 +372,7 @@ class PredictiveEPropNetwork(nn.Module):
             m_t = m_seq[:, t : t + 1]  # (B, 1)
 
             # 1. 適応閾値 b^t・発火 z^t・疑似微分 psi^t・ダブル指数フィルタ z_bar_bar^t (Eq. 2, 7)
+            # 更新順序: q^{t-1} を用いて z_bar_bar^t を更新 -> z^t を用いて q^t を更新 (1ステップ因果遅延)
             psi_prev.copy_(psi)
             b = cfg.v_th + self.beta * a
             in_ref = ref_count > 0
@@ -376,11 +396,12 @@ class PredictiveEPropNetwork(nn.Module):
             if z_bar_bar_out is not None:
                 z_bar_bar_out[:, t, :] = z_bar_bar
 
-            # 履歴へ記録し、delta ステップ前の z_bar_bar を取得
-            z_bar_bar_hist[t % z_hist_len].copy_(z_bar_bar)
-            if delta == 1:
+            # 予測出力に用いる z_bar_bar^{t - delta} を取得
+            if delta == 0:
                 z_for_pred = z_bar_bar
             else:
+                assert z_bar_bar_hist is not None and zeros_rec is not None
+                z_bar_bar_hist[t % z_hist_len].copy_(z_bar_bar)
                 z_for_pred = z_bar_bar_hist[(t - delta) % z_hist_len] if t >= delta else zeros_rec
 
             # 2. 予測出力 y^t と予測誤差 d^t = y^t - x^t (Eq. 1, 4)
@@ -390,13 +411,15 @@ class PredictiveEPropNetwork(nn.Module):
             if pred_out is not None:
                 pred_out[:, t, :] = y_t
 
-            # 3. 適格性トレース更新 & 勾配蓄積 (Eq. 3, 5, 8-11)
+            # 3. 適格性トレース更新・二重指数フィルタ適用 & 勾配蓄積
             if train:
                 assert (
                     eps_v_pre is not None
                     and eps_v_pre_prev is not None
                     and eps_v_pre_prev2 is not None
                     and eps_b is not None
+                    and q_e is not None
+                    and e_bar_bar is not None
                     and e_sum is not None
                     and grad_w_rec is not None
                     and grad_w_out is not None
@@ -413,20 +436,28 @@ class PredictiveEPropNetwork(nn.Module):
                 e_trace = psi.unsqueeze(-1) * (eps_v_pre_prev.unsqueeze(1) - beta_u * eps_b)
                 e_sum.add_(e_trace * m_t.unsqueeze(-1))
 
-                # Eq. (5): L_i^t = sum_k B_{ik} (y_k^t - x_k^t) / (tau_r * tau_d)
-                L_t = torch.matmul(d_t, self.B.t()) * syn_scale
+                # 二重指数フィルタ済み適格性トレース e_bar_bar^t (z_bar_bar と同一の更新順序で 1ステップ遅延を整合)
+                # e_bar_bar^t = kappa_d * e_bar_bar^{t-1} + q_e^{t-1}
+                # q_e^t       = kappa_r * q_e^{t-1} + (1 / (tau_r * tau_d)) * e_trace^t
+                e_bar_bar.mul_(decay_d).add_(q_e)
+                q_e.mul_(decay_r).add_(e_trace, alpha=syn_scale)
 
-                if delta == 1:
-                    grad_w_rec.add_(torch.einsum("bi,bij->ij", L_t, e_trace))
+                # 学習シグナル誤差因子 L_tilde_i^t = sum_k B_{ik} (y_k^t - x_k^t)
+                # (1 / (tau_r * tau_d) は e_bar_bar 側に厳密に含まれているためここでは掛けない)
+                L_t = torch.matmul(d_t, self.B.t())
+
+                # 再帰重み勾配: dE/dW_rec ~= sum_t L_tilde^t * e_bar_bar^{t - delta}
+                if delta == 0:
+                    grad_w_rec.add_(torch.einsum("bi,bij->ij", L_t, e_bar_bar))
                 else:
-                    assert e_trace_hist is not None
-                    e_trace_hist[t % (delta + 1)].copy_(e_trace)
+                    assert e_bar_bar_hist is not None
+                    e_bar_bar_hist[t % (delta + 1)].copy_(e_bar_bar)
                     if t >= delta:
                         grad_w_rec.add_(
-                            torch.einsum("bi,bij->ij", L_t, e_trace_hist[(t - delta) % (delta + 1)])
+                            torch.einsum("bi,bij->ij", L_t, e_bar_bar_hist[(t - delta) % (delta + 1)])
                         )
 
-                # Eq. (11): dE/dW_out = sum_t (y^t - x^t) (z_bar_bar)^T
+                # Eq. (11): dE/dW_out = sum_t (y^t - x^t) (z_bar_bar^{t - delta})^T
                 grad_w_out.add_(torch.einsum("bi,bj->ij", d_t, z_for_pred))
 
             # 4. 膜電位 v^{t+1}, 不応期, 適応変数 a^{t+1}, OU ノイズの更新 (Eq. 1)

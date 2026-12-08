@@ -6,9 +6,9 @@ Stage-1 Self-Supervised Training Script for Predictive E-prop on TIMIT.
 Usage:
     python3 src/train_predictive_eprop.py \
         --feature_type fbank --input_scale 0.1 \
-        --n_rec 1024 --rec_sparsity 0.90 --pred_horizon_frames 3 \
-        --t_delay_ms 10.0 --lambda_reg 20.0 \
-        --batch_size 8 --epochs 3 --lr 0.0005 --lr_decay_every 2 --lr_decay 0.5
+        --n_rec 1024 --rec_sparsity 0.90 --pred_horizon_frames 0 \
+        --t_delay_ms 100.0 --ou_sigma 0.01 --lambda_reg 10.0 \
+        --batch_size 8 --epochs 3 --lr 0.0003 --lr_decay_every 2 --lr_decay 0.5
 """
 
 from __future__ import annotations
@@ -121,7 +121,7 @@ def train_predictive_eprop(cfg: PredictiveEPropConfig) -> PredictiveEPropNetwork
     horizon_desc = (
         f"{cfg.pred_horizon_frames}f({cfg.pred_horizon_steps}steps)"
         if cfg.pred_horizon_frames > 0
-        else "1step"
+        else "same-step(0f)"
     )
     print(
         f"Initializing Predictive E-prop on {cfg.device} | "
@@ -129,7 +129,7 @@ def train_predictive_eprop(cfg: PredictiveEPropConfig) -> PredictiveEPropNetwork
         f"n_rec={cfg.n_rec} (alif_ratio={cfg.alif_ratio:.2f}) | rec_sparsity={cfg.rec_sparsity} | "
         f"g={cfg.input_gain:g} | horizon={horizon_desc} | "
         f"tau_mem={cfg.tau_mem}, tau_alif={cfg.tau_alif}, tau_r={cfg.tau_r}, tau_d={cfg.tau_d} | "
-        f"t_delay={upd_desc} | batch_size={cfg.batch_size} | "
+        f"ou_sigma={cfg.ou_sigma:g} | t_delay={upd_desc} | batch_size={cfg.batch_size} | "
         f"lr={cfg.lr}, lambda_reg={cfg.lambda_reg}, f_target={cfg.f_target_hz}Hz | "
         f"save_dir={cfg.save_dir}"
     )
@@ -283,7 +283,7 @@ def parse_args() -> argparse.Namespace:
         "--pred_horizon_frames",
         type=int,
         default=default_cfg.pred_horizon_frames,
-        help="0=1-step ahead, >0=causal multi-frame ahead prediction",
+        help="0=same-step reference (delta=0), >0=causal multi-frame ahead prediction",
     )
     parser.add_argument("--t_delay_ms", type=float, default=default_cfg.t_delay_ms)
     parser.add_argument("--refractory_ms", type=float, default=default_cfg.refractory_ms)
