@@ -6,22 +6,17 @@ Stage-2 CTC Readout Training & 39-Phoneme PER Evaluation Script for Predictive E
 Uses the exact same CTC readout architecture, optimizer, 61-phoneme training, and
 39-phoneme Core Test PER protocol as HP E-prop's `eval_ctc.py`.
 
-Usage:
-    # Trained Predictive E-prop (z_bar_bar, 5th step, MLP)
-    python3 src/eval_ctc_predictive_eprop.py \
-        --checkpoint ./runs/predictive_eprop_YYYYMMDD_HHMMSS/best_model.pt \
-        --rep_type z_bar_bar --frame_pool last \
-        --readout_type mlp --dropout 0.2 \
-        --cache_path ./runs/predictive_eprop_YYYYMMDD_HHMMSS/cache_best_zbarbar_last.pt \
-        --epochs 50
+Supported representations (`--rep_type`):
+  - `z_bar_bar`   : Double-exponential filtered spike trace (N_rec)
+  - `spikes`      : Raw binary spikes (N_rec)
+  - `a`           : Long-timescale ALIF adaptation trace (tau_alif, N_rec)
+  - `z_bar_bar_a` : Concatenation of [z_bar_bar, a] (2 * N_rec)
 
-    # Untrained Predictive E-prop baseline
-    python3 src/eval_ctc_predictive_eprop.py \
-        --checkpoint ./runs/predictive_eprop_YYYYMMDD_HHMMSS/best_model.pt \
-        --untrained --rep_type z_bar_bar --frame_pool last \
-        --readout_type mlp --dropout 0.2 \
-        --cache_path ./runs/predictive_eprop_YYYYMMDD_HHMMSS/cache_untrained_zbarbar_last.pt \
-        --epochs 50
+Note on caching and `--ema_decay`:
+  Feature caches always store raw (pre-EMA) extracted representations.
+  When `--ema_decay > 0` is specified, temporal EMA smoothing is applied
+  after loading or extracting the representations, allowing instant reuse
+  of existing caches across different EMA decay values.
 """
 
 from __future__ import annotations
@@ -148,6 +143,21 @@ def apply_temporal_ema(x: torch.Tensor, decay: float) -> torch.Tensor:
     return out
 
 
+def apply_ema_to_feature_list(
+    feats: List[torch.Tensor],
+    decay: float,
+    cache_dtype: torch.dtype,
+) -> List[torch.Tensor]:
+    if decay <= 0.0:
+        return feats
+    smoothed: List[torch.Tensor] = []
+    for f in feats:
+        f_32 = f.to(torch.float32).unsqueeze(0)  # (1, T, D)
+        f_ema = apply_temporal_ema(f_32, decay=decay).squeeze(0)
+        smoothed.append(f_ema.to(cache_dtype))
+    return smoothed
+
+
 @torch.no_grad()
 def extract_split_representations(
     loader: DataLoader,
@@ -155,12 +165,13 @@ def extract_split_representations(
     device: torch.device,
     rep_type: str = "z_bar_bar",
     frame_pool: str = "last",
-    ema_decay: float = 0.0,
     cache_fp16: bool = True,
     split_name: str = "train",
 ) -> Tuple[List[torch.Tensor], List[torch.Tensor], Dict[str, float]]:
-    if rep_type not in ("z_bar_bar", "spikes"):
-        raise ValueError(f"Unsupported rep_type: '{rep_type}'. Choose 'z_bar_bar' or 'spikes'.")
+    if rep_type not in ("z_bar_bar", "spikes", "a", "z_bar_bar_a"):
+        raise ValueError(
+            f"Unsupported rep_type: '{rep_type}'. Choose 'z_bar_bar', 'spikes', 'a', or 'z_bar_bar_a'."
+        )
     if frame_pool not in ("last", "mean"):
         raise ValueError(f"Unsupported frame_pool: '{frame_pool}'. Choose 'last' or 'mean'.")
 
@@ -169,8 +180,9 @@ def extract_split_representations(
 
     repeat_steps = model.cfg.frame_repeat_steps
     cache_dtype = torch.float16 if cache_fp16 else torch.float32
-    want_z_bar_bar = (rep_type == "z_bar_bar")
-    want_spikes = (rep_type == "spikes")
+    want_z_bar_bar = rep_type in ("z_bar_bar", "z_bar_bar_a")
+    want_spikes = rep_type == "spikes"
+    want_a = rep_type in ("a", "z_bar_bar_a")
 
     sum_e0 = 0.0
     sum_fr = 0.0
@@ -193,19 +205,25 @@ def extract_split_representations(
             xi=1.0,
             return_spikes=want_spikes,
             return_z_bar_bar=want_z_bar_bar,
+            return_a=want_a,
         )
         sum_e0 += out["loss_e0"].item()
         sum_fr += out["fr_hz"].item()
 
-        seq_rep = out["z_bar_bar"] if want_z_bar_bar else out["spikes"]  # (B, T_max * R, N_rec)
+        if rep_type == "z_bar_bar":
+            seq_rep = out["z_bar_bar"]
+        elif rep_type == "spikes":
+            seq_rep = out["spikes"]
+        elif rep_type == "a":
+            seq_rep = out["a"]
+        else:  # "z_bar_bar_a"
+            seq_rep = torch.cat([out["z_bar_bar"], out["a"]], dim=-1)
+
         seq_reshaped = seq_rep.view(bsz, t_max, repeat_steps, -1)
         if frame_pool == "last":
             rep = seq_reshaped[:, :, -1, :]
         else:
             rep = seq_reshaped.mean(dim=2)
-
-        if ema_decay > 0.0:
-            rep = apply_temporal_ema(rep, decay=ema_decay)
 
         offset = 0
         for b in range(bsz):
@@ -227,6 +245,7 @@ def extract_split_representations(
         "fr_hz": sum_fr / max(1, num_batches),
         "tau_r": float(model.cfg.tau_r),
         "tau_d": float(model.cfg.tau_d),
+        "tau_alif": float(model.cfg.tau_alif),
     }
     return feats_out, targets_out, stats
 
@@ -343,7 +362,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--n_rec", type=int, default=1024, help="Used only when --untrained without --checkpoint")
     parser.add_argument("--input_scale", type=float, default=0.1, help="Used only when --untrained without --checkpoint")
 
-    parser.add_argument("--rep_type", type=str, default="z_bar_bar", choices=["z_bar_bar", "spikes"])
+    parser.add_argument(
+        "--rep_type",
+        type=str,
+        default="z_bar_bar",
+        choices=["z_bar_bar", "spikes", "a", "z_bar_bar_a"],
+    )
     parser.add_argument("--frame_pool", type=str, default="last", choices=["last", "mean"])
     parser.add_argument("--extract_batch_size", type=int, default=16)
     parser.add_argument("--ema_decay", type=float, default=0.0)
@@ -414,6 +438,8 @@ def main() -> None:
 
     run_ts = datetime.now().strftime("%Y%m%d_%H%M%S")
     tag = f"pe_{args.rep_type}-{args.frame_pool}_{args.readout_type}"
+    if args.ema_decay > 0.0:
+        tag = f"{tag}_ema{args.ema_decay:g}"
     if args.untrained:
         tag = f"untrained_{tag}"
     if args.out_dir:
@@ -430,6 +456,8 @@ def main() -> None:
     blank_id = mappings["blank_id_61"]
     phn61_to_39 = mappings["phn61_to_39"]
     out_dim = num_classes_61 + 1
+
+    cache_dtype = torch.float32 if args.no_fp16_cache else torch.float16
 
     if args.cache_path and os.path.isfile(args.cache_path):
         print(f"[Loading cached representations] {args.cache_path}")
@@ -463,7 +491,6 @@ def main() -> None:
             device,
             rep_type=args.rep_type,
             frame_pool=args.frame_pool,
-            ema_decay=args.ema_decay,
             cache_fp16=(not args.no_fp16_cache),
             split_name="train",
         )
@@ -473,7 +500,6 @@ def main() -> None:
             device,
             rep_type=args.rep_type,
             frame_pool=args.frame_pool,
-            ema_decay=args.ema_decay,
             cache_fp16=(not args.no_fp16_cache),
             split_name="develop",
         )
@@ -483,7 +509,6 @@ def main() -> None:
             device,
             rep_type=args.rep_type,
             frame_pool=args.frame_pool,
-            ema_decay=args.ema_decay,
             cache_fp16=(not args.no_fp16_cache),
             split_name="test",
         )
@@ -500,12 +525,17 @@ def main() -> None:
             )
             print(f"[Saved feature cache] {args.cache_path}")
 
+    if args.ema_decay > 0.0:
+        print(f"[Applying temporal EMA smoothing to representations (ema_decay={args.ema_decay:g})]")
+        tr_feats = apply_ema_to_feature_list(tr_feats, args.ema_decay, cache_dtype)
+        dv_feats = apply_ema_to_feature_list(dv_feats, args.ema_decay, cache_dtype)
+        te_feats = apply_ema_to_feature_list(te_feats, args.ema_decay, cache_dtype)
+
     if args.standardize_rep:
         print("[Standardizing extracted representations using train statistics]")
         cat_tr = torch.cat([f.to(torch.float32) for f in tr_feats], dim=0)
         rep_mean = cat_tr.mean(dim=0, keepdim=True)
         rep_std = cat_tr.std(dim=0, keepdim=True).clamp(min=1e-6)
-        cache_dtype = torch.float32 if args.no_fp16_cache else torch.float16
         tr_feats = [((f.to(torch.float32) - rep_mean) / rep_std).to(cache_dtype) for f in tr_feats]
         dv_feats = [((f.to(torch.float32) - rep_mean) / rep_std).to(cache_dtype) for f in dv_feats]
         te_feats = [((f.to(torch.float32) - rep_mean) / rep_std).to(cache_dtype) for f in te_feats]
