@@ -8,10 +8,10 @@ LaTeX/*
 /TIMIT
 /Code/eligibility_propagation/Figure_2_TIMIT/dataset
 /Code/HP_E-prop/data
+/Code/HP_E-prop/sh
 
 AGENTS.md
 
 Code/HP_E-prop/runs/
 Code/HP_E-prop/checkpoints/
 *.pt
-*.sh
