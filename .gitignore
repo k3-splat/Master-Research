@@ -14,4 +14,7 @@ AGENTS.md
 
 Code/HP_E-prop/runs/
 Code/HP_E-prop/checkpoints/
+/out
 *.pt
+*.sh
+*.sbatch

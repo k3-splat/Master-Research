@@ -259,6 +259,7 @@ class PredictiveEPropNetwork(nn.Module):
         xi: float = 1.0,
         return_spikes: bool = False,
         return_z_bar_bar: bool = False,
+        return_a: bool = False,
         return_predictions: bool = False,
     ) -> Dict[str, torch.Tensor]:
         """
@@ -355,6 +356,7 @@ class PredictiveEPropNetwork(nn.Module):
 
         spikes_out = torch.empty((batch_size, seq_len, n_rec), device=dev, dtype=dt) if return_spikes else None
         z_bar_bar_out = torch.empty((batch_size, seq_len, n_rec), device=dev, dtype=dt) if return_z_bar_bar else None
+        a_out = torch.empty((batch_size, seq_len, n_rec), device=dev, dtype=dt) if return_a else None
         pred_out = torch.empty((batch_size, seq_len, n_in), device=dev, dtype=dt) if return_predictions else None
 
         alpha = cfg.alpha
@@ -480,6 +482,8 @@ class PredictiveEPropNetwork(nn.Module):
                 ref_dec,
             )
             a.mul_(rho).add_(z)
+            if a_out is not None:
+                a_out[:, t, :] = a
 
             # 5. t_delay ごと (または最終ステップ) に発火率正則化 & 重み更新 (Eq. S1-S3)
             is_update_step = (
@@ -533,6 +537,8 @@ class PredictiveEPropNetwork(nn.Module):
             result["spikes"] = spikes_out
         if z_bar_bar_out is not None:
             result["z_bar_bar"] = z_bar_bar_out
+        if a_out is not None:
+            result["a"] = a_out
         if pred_out is not None:
             result["predictions"] = pred_out
 
