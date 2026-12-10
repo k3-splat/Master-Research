@@ -17,6 +17,12 @@ Note on caching and `--ema_decay`:
   When `--ema_decay > 0` is specified, temporal EMA smoothing is applied
   after loading or extracting the representations, allowing instant reuse
   of existing caches across different EMA decay values.
+
+Note on `--zero_w_out`:
+  When `--zero_w_out` is enabled, `model.w_out` is zeroed out before feature
+  extraction so that `y^t = 0` and the input error becomes `d^t = -x^t`.
+  Use a separate `--cache_path` (e.g., `cache_best_zbarbar_last_zeroWout.pt`)
+  so it does not collide with standard caches.
 """
 
 from __future__ import annotations
@@ -359,6 +365,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--timit_dir", type=str, default="")
     parser.add_argument("--feature_type", type=str, default="fbank", choices=["mfcc", "fbank"])
     parser.add_argument("--untrained", action="store_true", help="Evaluate randomly initialized Predictive E-prop")
+    parser.add_argument(
+        "--zero_w_out",
+        action="store_true",
+        help="Zero out W_out (y^t = 0) during feature extraction to isolate W_rec quality",
+    )
     parser.add_argument("--n_rec", type=int, default=1024, help="Used only when --untrained without --checkpoint")
     parser.add_argument("--input_scale", type=float, default=0.1, help="Used only when --untrained without --checkpoint")
 
@@ -429,6 +440,11 @@ def main() -> None:
     else:
         raise ValueError("Specify --checkpoint, or use --untrained.")
 
+    if args.zero_w_out:
+        with torch.no_grad():
+            model.w_out.zero_()
+        print("[Ablation] Zeroed out model.w_out (y^t = 0) for W_rec-only evaluation.")
+
     model.eval()
     for p in model.parameters():
         p.requires_grad_(False)
@@ -440,6 +456,8 @@ def main() -> None:
     tag = f"pe_{args.rep_type}-{args.frame_pool}_{args.readout_type}"
     if args.ema_decay > 0.0:
         tag = f"{tag}_ema{args.ema_decay:g}"
+    if args.zero_w_out:
+        tag = f"{tag}_zeroWout"
     if args.untrained:
         tag = f"untrained_{tag}"
     if args.out_dir:
@@ -468,7 +486,7 @@ def main() -> None:
     else:
         print(
             f"\n=== Extracting Predictive E-prop representations "
-            f"(rep_type={args.rep_type}, frame_pool={args.frame_pool}, n_rec={pe_cfg.n_rec}) ==="
+            f"(rep_type={args.rep_type}, frame_pool={args.frame_pool}, n_rec={pe_cfg.n_rec}, zero_w_out={args.zero_w_out}) ==="
         )
         raw_train_loader, raw_dev_loader, raw_test_loader = build_timit_dataloaders(
             processed_dir=timit_dir,
@@ -679,6 +697,7 @@ def main() -> None:
         "checkpoint": os.path.abspath(args.checkpoint) if args.checkpoint else "",
         "checkpoint_epoch": ckpt_epoch,
         "untrained": args.untrained,
+        "zero_w_out": args.zero_w_out,
         "timit_dir": os.path.abspath(timit_dir),
         "feature_type": feature_type,
         "rep_type": args.rep_type,
