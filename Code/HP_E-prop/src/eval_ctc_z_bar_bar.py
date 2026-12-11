@@ -10,22 +10,34 @@ each frame, i.e., after `frame_repeat_steps` = 5 steps), trains a Linear or
 MLP CTC readout on 61 phonemes (+ blank=61), and evaluates 39-phoneme Phoneme
 Error Rate (PER [%]) on develop and core test splits.
 
+Note on caching and `--ema_decay`:
+  Feature caches always store raw (pre-EMA) extracted representations.
+  When `--ema_decay > 0` is specified, temporal EMA smoothing is applied
+  after loading or extracting the representations, allowing instant reuse
+  of existing caches across different EMA decay values.
+
+Note on `--zero_w_top`:
+  When `--zero_w_top` is enabled, all `w_top` matrices are zeroed out before
+  feature extraction so that top-down predictions are disabled (`pred_k = 0`).
+  Use a separate `--cache_path` (e.g., `cache_best_all_zbarbar_last_zeroWtop.pt`)
+  so it does not collide with standard caches.
+
 Usage:
-    # Evaluate all layers concatenated using z_bar_bar at the 5th step of each frame
-    python3 src/eval_ctc.py \
+    # Evaluate all layers concatenated using z_bar_bar at the 5th step of each frame + EMA 0.7
+    python3 src/eval_ctc_z_bar_bar.py \
         --checkpoint ./runs/hp_eprop_YYYYMMDD_HHMMSS/best_model.pt \
         --layers all --rep_type z_bar_bar --frame_pool last \
-        --readout_type mlp --epochs 50
+        --ema_decay 0.7 --readout_type mlp --dropout 0.2 --epochs 50
 
     # Evaluate a specific layer (e.g., Layer 2 only)
-    python3 src/eval_ctc.py \
+    python3 src/eval_ctc_z_bar_bar.py \
         --checkpoint ./runs/hp_eprop_YYYYMMDD_HHMMSS/best_model.pt \
-        --layers 2 --readout_type linear --epochs 50
+        --layers 2 --ema_decay 0.7 --readout_type mlp --epochs 50
 
     # Evaluate raw acoustic feature baseline (without HP E-prop)
-    python3 src/eval_ctc.py \
-        --timit_dir /home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/data/processed/timit_v1 \
-        --feature_type fbank --layers raw --readout_type linear --epochs 50
+    python3 src/eval_ctc_z_bar_bar.py \
+        --timit_dir Code/HP_E-prop/data/processed/timit_v1 \
+        --feature_type fbank --layers raw --readout_type mlp --epochs 50
 """
 
 from __future__ import annotations
@@ -209,6 +221,22 @@ def apply_temporal_ema(x: torch.Tensor, decay: float) -> torch.Tensor:
     return out
 
 
+def apply_ema_to_feature_list(
+    feats: List[torch.Tensor],
+    decay: float,
+    cache_dtype: torch.dtype,
+) -> List[torch.Tensor]:
+    """発話ごとのフレーム表現リスト [(T_i, D), ...] に対して時間方向 EMA を適用する"""
+    if decay <= 0.0:
+        return feats
+    smoothed: List[torch.Tensor] = []
+    for f in feats:
+        f_32 = f.to(torch.float32).unsqueeze(0)  # (1, T, D)
+        f_ema = apply_temporal_ema(f_32, decay=decay).squeeze(0)
+        smoothed.append(f_ema.to(cache_dtype))
+    return smoothed
+
+
 @torch.no_grad()
 def extract_split_representations(
     loader: DataLoader,
@@ -217,13 +245,13 @@ def extract_split_representations(
     device: torch.device,
     rep_type: str = "z_bar_bar",
     frame_pool: str = "last",
-    ema_decay: float = 0.0,
     cache_fp16: bool = True,
     split_name: str = "train",
 ) -> Tuple[List[torch.Tensor], List[torch.Tensor], Dict[str, float]]:
     """
     1 split 分の発話すべてに対して、凍結 HP E-prop（または生入力）から
     フレーム単位表現 (T_i, D) と CTC ターゲット (L_i,) を直接抽出する。
+    ※ キャッシュ再利用のため、ここでは生（pre-EMA）表現を返す。
     """
     feats_out: List[torch.Tensor] = []
     targets_out: List[torch.Tensor] = []
@@ -283,9 +311,6 @@ def extract_split_representations(
             rep = torch.cat(pooled_layers, dim=-1)  # (B, T_max, D_sel)
         else:
             rep = raw_feats
-
-        if ema_decay > 0.0:
-            rep = apply_temporal_ema(rep, decay=ema_decay)
 
         offset = 0
         for b in range(bsz):
@@ -446,9 +471,14 @@ def parse_args() -> argparse.Namespace:
         help="Layers to read out: 'all', 'last', 'raw' (input baseline), or comma-separated 1-based indices e.g. '1,2'",
     )
     parser.add_argument("--untrained", action="store_true", help="Use randomly initialized HP E-prop (ablation baseline)")
+    parser.add_argument(
+        "--zero_w_top",
+        action="store_true",
+        help="Zero out all W_top matrices during feature extraction to isolate feedforward/recurrent weights",
+    )
     parser.add_argument("--n_layers", type=int, default=4, help="Used only when --untrained without --checkpoint")
     parser.add_argument("--n_hidden", type=int, default=256, help="Used only when --untrained without --checkpoint")
-    parser.add_argument("--input_scale", type=float, default=0.1, help="Used only when --untrained without --checkpoint")
+    parser.add_argument("--input_scale", type=float, default=1.0, help="Used only when --untrained without --checkpoint")
 
     # 特徴量抽出・キャッシュ設定
     parser.add_argument(
@@ -472,7 +502,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--no_fp16_cache", action="store_true", help="Keep cached features in float32 instead of float16")
 
     # CTC リードアウト学習設定
-    parser.add_argument("--readout_type", type=str, default="linear", choices=["linear", "mlp"])
+    parser.add_argument("--readout_type", type=str, default="mlp", choices=["linear", "mlp"])
     parser.add_argument("--readout_hidden", type=int, default=256, help="Hidden dim when --readout_type mlp")
     parser.add_argument("--dropout", type=float, default=0.2)
     parser.add_argument("--batch_size", type=int, default=32, help="Batch size for CTC readout training")
@@ -532,6 +562,12 @@ def main() -> None:
         else:
             raise ValueError("Specify --checkpoint, or use --layers raw / --untrained.")
 
+        if args.zero_w_top:
+            with torch.no_grad():
+                for w in hp_model.w_top:
+                    w.zero_()
+            print("[Ablation] Zeroed out all model.w_top matrices (pred_k = 0) during feature extraction.")
+
         hp_model.eval()
         for p in hp_model.parameters():
             p.requires_grad_(False)
@@ -546,6 +582,10 @@ def main() -> None:
         tag = f"layers-raw_{args.readout_type}"
     else:
         tag = f"layers-{args.layers.replace(',', '_')}_{args.rep_type}-{args.frame_pool}_{args.readout_type}"
+    if args.ema_decay > 0.0:
+        tag = f"{tag}_ema{args.ema_decay:g}"
+    if args.zero_w_top and not is_raw_baseline:
+        tag = f"{tag}_zeroWtop"
     if args.untrained:
         tag = f"untrained_{tag}"
     if args.out_dir:
@@ -564,6 +604,8 @@ def main() -> None:
     phn61_to_39 = mappings["phn61_to_39"]        # shape=(61,)
     out_dim = num_classes_61 + 1                 # 62
 
+    cache_dtype = torch.float32 if args.no_fp16_cache else torch.float16
+
     # --- 2. 特徴量抽出 (またはキャッシュ読み込み) ---
     if args.cache_path and os.path.isfile(args.cache_path):
         print(f"[Loading cached representations] {args.cache_path}")
@@ -575,7 +617,7 @@ def main() -> None:
         desc = (
             f"raw {feature_type}"
             if is_raw_baseline
-            else f"layers={args.layers}, rep_type={args.rep_type}, frame_pool={args.frame_pool}"
+            else f"layers={args.layers}, rep_type={args.rep_type}, frame_pool={args.frame_pool}, zero_w_top={args.zero_w_top}"
         )
         print(f"\n=== Extracting representations ({desc}) ===")
         raw_train_loader, raw_dev_loader, raw_test_loader = build_timit_dataloaders(
@@ -601,7 +643,6 @@ def main() -> None:
             device,
             rep_type=args.rep_type,
             frame_pool=args.frame_pool,
-            ema_decay=args.ema_decay,
             cache_fp16=(not args.no_fp16_cache),
             split_name="train",
         )
@@ -612,7 +653,6 @@ def main() -> None:
             device,
             rep_type=args.rep_type,
             frame_pool=args.frame_pool,
-            ema_decay=args.ema_decay,
             cache_fp16=(not args.no_fp16_cache),
             split_name="develop",
         )
@@ -623,7 +663,6 @@ def main() -> None:
             device,
             rep_type=args.rep_type,
             frame_pool=args.frame_pool,
-            ema_decay=args.ema_decay,
             cache_fp16=(not args.no_fp16_cache),
             split_name="test",
         )
@@ -640,13 +679,19 @@ def main() -> None:
             )
             print(f"[Saved feature cache] {args.cache_path}")
 
+    # 時間方向 EMA 平滑化 (キャッシュ読み込み後・新規抽出後の両方に一貫適用)
+    if args.ema_decay > 0.0:
+        print(f"[Applying temporal EMA smoothing to representations (ema_decay={args.ema_decay:g})]")
+        tr_feats = apply_ema_to_feature_list(tr_feats, args.ema_decay, cache_dtype)
+        dv_feats = apply_ema_to_feature_list(dv_feats, args.ema_decay, cache_dtype)
+        te_feats = apply_ema_to_feature_list(te_feats, args.ema_decay, cache_dtype)
+
     # オプション: 抽出済み表現の train 基準 Z-score 標準化
     if args.standardize_rep:
         print("[Standardizing extracted representations using train statistics]")
         cat_tr = torch.cat([f.to(torch.float32) for f in tr_feats], dim=0)
         rep_mean = cat_tr.mean(dim=0, keepdim=True)
         rep_std = cat_tr.std(dim=0, keepdim=True).clamp(min=1e-6)
-        cache_dtype = torch.float32 if args.no_fp16_cache else torch.float16
         tr_feats = [((f.to(torch.float32) - rep_mean) / rep_std).to(cache_dtype) for f in tr_feats]
         dv_feats = [((f.to(torch.float32) - rep_mean) / rep_std).to(cache_dtype) for f in dv_feats]
         te_feats = [((f.to(torch.float32) - rep_mean) / rep_std).to(cache_dtype) for f in te_feats]
@@ -791,6 +836,7 @@ def main() -> None:
         "checkpoint": os.path.abspath(args.checkpoint) if args.checkpoint else "",
         "checkpoint_epoch": ckpt_epoch,
         "untrained": args.untrained,
+        "zero_w_top": args.zero_w_top,
         "timit_dir": os.path.abspath(timit_dir),
         "feature_type": feature_type,
         "layers": args.layers,
