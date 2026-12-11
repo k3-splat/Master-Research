@@ -69,6 +69,8 @@ class HPEPropConfig:
     alif_ratio_min: float = 0.5             # 第1層の ALIF 比率
     alif_ratio_max: float = 0.8             # 最上位層の ALIF 比率
     rec_sparsity: float = 0.9               # 再帰結合のスパース率 (0.9 = 90%を0にマスク)
+    symmetric_eprop: bool = False           # True: Symmetric E-prop (B_k = W^{top, k}^T), False: ランダム固定 B_k
+    freeze_w_bottom: bool = False           # True: w_bottom を初期ランダム重みで固定 (w_rec, w_top のみ学習)
 
     # 時間・同一入力・不応期・更新間隔・先読み予測設定 [ms / frames]
     dt: float = 1.0
@@ -471,7 +473,10 @@ class HPEPropNetwork(nn.Module):
 
             self.w_rec.append(nn.Parameter(self._init_rec_weight(n_curr, rec_mask, dev, dt)))
             self.w_bottom.append(
-                nn.Parameter(torch.randn(n_curr, n_lower, device=dev, dtype=dt) / math.sqrt(n_lower))
+                nn.Parameter(
+                    torch.randn(n_curr, n_lower, device=dev, dtype=dt) / math.sqrt(n_lower),
+                    requires_grad=(not cfg.freeze_w_bottom),
+                )
             )
             self.w_top.append(
                 nn.Parameter(torch.randn(n_lower, n_curr, device=dev, dtype=dt) / math.sqrt(n_curr))
@@ -481,15 +486,20 @@ class HPEPropNetwork(nn.Module):
                 torch.randn(n_curr, n_lower, device=dev, dtype=dt) / math.sqrt(n_lower),
             )
 
+        trainable_params = [p for p in self.parameters() if p.requires_grad]
         if cfg.use_adam:
             self.optimizer = torch.optim.Adam(
-                self.parameters(),
+                trainable_params,
                 lr=cfg.lr,
                 eps=cfg.adam_eps,
                 weight_decay=cfg.weight_decay,
             )
         else:
-            self.optimizer = torch.optim.SGD(self.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
+            self.optimizer = torch.optim.SGD(
+                trainable_params,
+                lr=cfg.lr,
+                weight_decay=cfg.weight_decay,
+            )
 
         self.et_rec: List[EligibilityTrace2D] = []
         self.et_bottom: List[EligibilityTrace2D] = []
@@ -514,6 +524,13 @@ class HPEPropNetwork(nn.Module):
         return getattr(self, f"rec_mask_{k}")
 
     def get_B(self, k: int) -> torch.Tensor:
+        """
+        学習シグナル逆投影行列 B^{(k)} (shape: n_curr, n_lower) を返す。
+        - symmetric_eprop=True : B^{(k)} = (W^{top, (k)})^T (Symmetric E-prop)
+        - symmetric_eprop=False: ランダム固定行列 B_k (Broadcast Alignment)
+        """
+        if self.cfg.symmetric_eprop:
+            return self.w_top[k].t()
         return getattr(self, f"B_{k}")
 
     @staticmethod
@@ -579,6 +596,7 @@ class HPEPropNetwork(nn.Module):
         repeat_steps = cfg.frame_repeat_steps
         update_steps = cfg.update_interval_steps
         delta = cfg.pred_horizon_steps  # >= 1
+        train_w_bottom = train and (not cfg.freeze_w_bottom)
 
         # 入力スケーリング (非破壊的に適用)
         if cfg.input_scale != 1.0:
@@ -597,7 +615,11 @@ class HPEPropNetwork(nn.Module):
 
         self.reset_state(batch_size)
 
-        grad_acc = {name: torch.zeros_like(p) for name, p in self.named_parameters()} if train else {}
+        grad_acc = {
+            name: torch.zeros_like(p)
+            for name, p in self.named_parameters()
+            if p.requires_grad
+        } if train else {}
 
         total_loss_e = [0.0 for _ in range(L)]
         total_loss_reg = 0.0
@@ -647,10 +669,14 @@ class HPEPropNetwork(nn.Module):
                 device=x_seq.device,
                 dtype=x_seq.dtype,
             )
-            et_bot0_hist = torch.zeros(
-                (et_hist_len, batch_size, self.layer_sizes[0], self.dims[0]),
-                device=x_seq.device,
-                dtype=x_seq.dtype,
+            et_bot0_hist = (
+                torch.zeros(
+                    (et_hist_len, batch_size, self.layer_sizes[0], self.dims[0]),
+                    device=x_seq.device,
+                    dtype=x_seq.dtype,
+                )
+                if train_w_bottom
+                else None
             )
             et_top_upper0_hist = torch.zeros(
                 (et_hist_len, batch_size, self.layer_sizes[0], self.layer_sizes[0]),
@@ -711,11 +737,12 @@ class HPEPropNetwork(nn.Module):
                         layer_k.psi_prev, layer_k.psi, layer_k.b_prev, layer_k.z_prev,
                         layer_k.z_bar_bar_prev, mask_t=m_t,
                     )
-                    self.et_bottom[k].update(
-                        layer_k.alpha, layer_k.rho, layer_k.beta,
-                        layer_k.psi_prev, layer_k.psi, layer_k.b_prev, layer_k.z_prev,
-                        self.e_prev[k], mask_t=m_t,
-                    )
+                    if train_w_bottom:
+                        self.et_bottom[k].update(
+                            layer_k.alpha, layer_k.rho, layer_k.beta,
+                            layer_k.psi_prev, layer_k.psi, layer_k.b_prev, layer_k.z_prev,
+                            self.e_prev[k], mask_t=m_t,
+                        )
                     top_upper_pre = z_l1_delayed_prev if k == 0 else layer_k.z_bar_bar_prev2
                     self.et_top_upper[k].update(
                         layer_k.alpha, layer_k.rho, layer_k.beta,
@@ -732,9 +759,11 @@ class HPEPropNetwork(nn.Module):
                             layer_k.z_bar_bar_prev2, mask_t=m_t,
                         )
 
-                assert et_rec0_hist is not None and et_bot0_hist is not None and et_top_upper0_hist is not None
+                assert et_rec0_hist is not None and et_top_upper0_hist is not None
                 et_rec0_hist[t % et_hist_len].copy_(self.et_rec[0].e_bar_bar)
-                et_bot0_hist[t % et_hist_len].copy_(self.et_bottom[0].e_bar_bar)
+                if train_w_bottom:
+                    assert et_bot0_hist is not None
+                    et_bot0_hist[t % et_hist_len].copy_(self.et_bottom[0].e_bar_bar)
                 et_top_upper0_hist[t % et_hist_len].copy_(self.et_top_upper[0].e_bar_bar)
 
                 # --- 第1層 (k=0) の学習シグナル適用 ---
@@ -744,9 +773,10 @@ class HPEPropNetwork(nn.Module):
                     grad_acc["w_rec.0"].add_(
                         torch.einsum("bi,bij->ij", L_self_0, self.et_rec[0].e_bar_bar)
                     )
-                    grad_acc["w_bottom.0"].add_(
-                        torch.einsum("bi,bij->ij", L_self_0, self.et_bottom[0].e_bar_bar)
-                    )
+                    if train_w_bottom:
+                        grad_acc["w_bottom.0"].add_(
+                            torch.einsum("bi,bij->ij", L_self_0, self.et_bottom[0].e_bar_bar)
+                        )
                     weighted_top_self0 = torch.einsum(
                         "bm,bmj->mj", L_self_0, self.et_top_upper[0].e_bar_bar
                     )
@@ -759,9 +789,11 @@ class HPEPropNetwork(nn.Module):
                     grad_acc["w_rec.0"].add_(
                         torch.einsum("bi,bij->ij", L_fb_0, et_rec0_hist[idx_d])
                     )
-                    grad_acc["w_bottom.0"].add_(
-                        torch.einsum("bi,bij->ij", L_fb_0, et_bot0_hist[idx_d])
-                    )
+                    if train_w_bottom:
+                        assert et_bot0_hist is not None
+                        grad_acc["w_bottom.0"].add_(
+                            torch.einsum("bi,bij->ij", L_fb_0, et_bot0_hist[idx_d])
+                        )
                     weighted_top_fb0 = torch.einsum(
                         "bm,bmj->mj", L_fb_0, et_top_upper0_hist[idx_d]
                     )
@@ -785,9 +817,10 @@ class HPEPropNetwork(nn.Module):
                         grad_acc[f"w_rec.{k}"].add_(
                             torch.einsum("bi,bij->ij", L_k, self.et_rec[k].e_bar_bar_prev)
                         )
-                        grad_acc[f"w_bottom.{k}"].add_(
-                            torch.einsum("bi,bij->ij", L_k, self.et_bottom[k].e_bar_bar_prev)
-                        )
+                        if train_w_bottom:
+                            grad_acc[f"w_bottom.{k}"].add_(
+                                torch.einsum("bi,bij->ij", L_k, self.et_bottom[k].e_bar_bar_prev)
+                            )
                         weighted_top_upper = torch.einsum(
                             "bm,bmj->mj", L_k, self.et_top_upper[k].e_bar_bar_prev
                         )
@@ -849,9 +882,10 @@ class HPEPropNetwork(nn.Module):
                                 grad_acc[f"w_rec.{k}"].add_(
                                     torch.einsum("bi,bij->ij", L_reg[k], self.et_rec[k].e_sum)
                                 )
-                                grad_acc[f"w_bottom.{k}"].add_(
-                                    torch.einsum("bi,bij->ij", L_reg[k], self.et_bottom[k].e_sum)
-                                )
+                                if train_w_bottom:
+                                    grad_acc[f"w_bottom.{k}"].add_(
+                                        torch.einsum("bi,bij->ij", L_reg[k], self.et_bottom[k].e_sum)
+                                    )
                                 weighted_reg_top = torch.einsum(
                                     "bm,bmj->mj", L_reg[k], self.et_top_upper[k].e_sum
                                 )
@@ -866,6 +900,8 @@ class HPEPropNetwork(nn.Module):
 
                         self.optimizer.zero_grad()
                         for name, p in self.named_parameters():
+                            if not p.requires_grad:
+                                continue
                             g = grad_acc[name] / num_active
                             if name.startswith("w_rec."):
                                 layer_idx = int(name.split(".")[1])
@@ -873,7 +909,10 @@ class HPEPropNetwork(nn.Module):
                             p.grad = g
 
                         if cfg.grad_clip > 0:
-                            torch.nn.utils.clip_grad_norm_(self.parameters(), cfg.grad_clip)
+                            torch.nn.utils.clip_grad_norm_(
+                                [p for p in self.parameters() if p.requires_grad],
+                                cfg.grad_clip,
+                            )
 
                         self.optimizer.step()
 
@@ -887,7 +926,8 @@ class HPEPropNetwork(nn.Module):
                         g_buf.zero_()
                     for k in range(L):
                         self.et_rec[k].e_sum.zero_()
-                        self.et_bottom[k].e_sum.zero_()
+                        if train_w_bottom:
+                            self.et_bottom[k].e_sum.zero_()
                         self.et_top_upper[k].e_sum.zero_()
                         et_self_k = self.et_top_self[k]
                         if et_self_k is not None:

@@ -6,16 +6,18 @@ Multi-layer Hierarchical Predictive E-prop (HP E-prop) Stage-1 Training Script f
 Supports:
   - Arbitrary cortical layers
   - Causal multi-frame future prediction horizon (`--pred_horizon_frames`)
+  - Symmetric E-prop (`--symmetric_eprop`, B_k = W^{top, k}^T) vs Random-B
+  - Optional freezing of feedforward input weights (`--freeze_w_bottom`)
   - Unified `input_scale` via HPEPropConfig
   - Automatic recording of dataset `preprocess_meta.json` into `config.json`
-  - Timestamped save directories, checkpointing (compatible with `eval_ctc.py`), resume training,
-    LR scheduling, JSON history logging, and learning curve plotting.
+  - Timestamped save directories, checkpointing (compatible with `eval_ctc_z_bar_bar.py`),
+    resume training, LR scheduling, JSON history logging, and learning curve plotting.
 
 Usage:
     python3 src/train.py \
-        --timit_dir /home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/data/processed/timit_v1 \
-        --feature_type fbank --input_scale 0.1 --n_layers 4 --n_hidden 256 \
-        --pred_horizon_frames 3 --epochs 20
+        --timit_dir Code/HP_E-prop/data/processed/timit_v1 \
+        --feature_type fbank --input_scale 1.0 --n_layers 2 --n_hidden 512 \
+        --symmetric_eprop --pred_horizon_frames 3 --epochs 3
 """
 
 from __future__ import annotations
@@ -139,8 +141,11 @@ def train_timit(cfg: HPEPropConfig) -> HPEPropNetwork:
         if cfg.pred_horizon_frames > 0
         else "1step"
     )
+    eprop_mode = "symmetric(B=W_top^T)" if cfg.symmetric_eprop else "random_B"
+    w_bot_mode = "frozen" if cfg.freeze_w_bottom else "trainable"
     print(
         f"Initializing {L}-layer HP E-prop on {cfg.device} | "
+        f"mode={eprop_mode} | w_bottom={w_bot_mode} | "
         f"feature={cfg.feature_type} (dim={cfg.n_in}, scale={cfg.input_scale:g}) | "
         f"sizes={cfg.layer_sizes} | rec_sparsity={cfg.rec_sparsity} | "
         f"horizon={horizon_desc} | "
@@ -320,6 +325,16 @@ def parse_args() -> argparse.Namespace:
         help="Optional comma-separated sizes per layer, e.g. '256,128,128,128'",
     )
     parser.add_argument("--rec_sparsity", type=float, default=default_cfg.rec_sparsity)
+    parser.add_argument(
+        "--symmetric_eprop",
+        action="store_true",
+        help="Use Symmetric E-prop (B_k = W_top_k^T) instead of fixed random B_k",
+    )
+    parser.add_argument(
+        "--freeze_w_bottom",
+        action="store_true",
+        help="Freeze feedforward weights w_bottom at random initialization (train only w_rec and w_top)",
+    )
     parser.add_argument("--frame_repeat_ms", type=float, default=default_cfg.frame_repeat_ms)
     parser.add_argument(
         "--pred_horizon_frames",
@@ -372,6 +387,8 @@ if __name__ == "__main__":
         n_hidden=args.n_hidden,
         layer_sizes=parsed_layer_sizes,
         rec_sparsity=args.rec_sparsity,
+        symmetric_eprop=args.symmetric_eprop,
+        freeze_w_bottom=args.freeze_w_bottom,
         frame_repeat_ms=args.frame_repeat_ms,
         pred_horizon_frames=args.pred_horizon_frames,
         update_interval_ms=args.update_interval_ms,
