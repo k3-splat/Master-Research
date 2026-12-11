@@ -123,8 +123,10 @@ def train_predictive_eprop(cfg: PredictiveEPropConfig) -> PredictiveEPropNetwork
         if cfg.pred_horizon_frames > 0
         else "same-step(0f)"
     )
+    eprop_mode = "symmetric(B=W_out^T)" if cfg.symmetric_eprop else "random_B"
     print(
         f"Initializing Predictive E-prop on {cfg.device} | "
+        f"mode={eprop_mode} | "
         f"feature={cfg.feature_type} (dim={cfg.n_in}, scale={cfg.input_scale:g}) | "
         f"n_rec={cfg.n_rec} (alif_ratio={cfg.alif_ratio:.2f}) | rec_sparsity={cfg.rec_sparsity} | "
         f"g={cfg.input_gain:g} | horizon={horizon_desc} | "
@@ -278,6 +280,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--alif_ratio", type=float, default=default_cfg.alif_ratio)
     parser.add_argument("--rec_sparsity", type=float, default=default_cfg.rec_sparsity)
     parser.add_argument("--input_gain", type=float, default=default_cfg.input_gain, help="Gain g for W_in and W_fb")
+    parser.add_argument(
+        "--symmetric_eprop",
+        action="store_true",
+        help="Use Symmetric E-prop (B = W_out^T) instead of fixed random B",
+    )
     parser.add_argument("--frame_repeat_ms", type=float, default=default_cfg.frame_repeat_ms)
     parser.add_argument(
         "--pred_horizon_frames",
@@ -318,6 +325,7 @@ if __name__ == "__main__":
         alif_ratio=args.alif_ratio,
         rec_sparsity=args.rec_sparsity,
         input_gain=args.input_gain,
+        symmetric_eprop=args.symmetric_eprop,
         frame_repeat_ms=args.frame_repeat_ms,
         pred_horizon_frames=args.pred_horizon_frames,
         t_delay_ms=args.t_delay_ms,

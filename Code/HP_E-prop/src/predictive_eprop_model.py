@@ -21,6 +21,7 @@ Key equations implemented:
              e_bar_bar^t = kappa_d * e_bar_bar^{t-1} + q_e^{t-1}
              q_e^t       = kappa_r * q_e^{t-1} + (1 / (tau_r * tau_d)) * e_trace^t
              dE/dW_rec   ~= sum_t (B d^t) * e_bar_bar^{t - delta}
+             (When symmetric_eprop=True, uses B = W_out^T instead of random fixed B.)
   - Eq. (7)-(10): Tent surrogate gradient psi & ALIF/LIF eligibility trace e_{ij}^t
   - Eq. (11): Output weight update dE/dW_out = sum_t d^t (z_bar_bar^{t - delta})^T
   - Eq. (S1)-(S3): Firing-rate homeostatic regularization every t_delay ms & weight decay
@@ -61,6 +62,7 @@ class PredictiveEPropConfig:
     alif_ratio: float = 2.0 / 3.0           # 論文 Table SI: N_LIF=100, N_ALIF=200 (2/3)
     rec_sparsity: float = 0.90              # 論文 Table SI は 0.99、HP E-prop 比較時は 0.90 推奨
     input_gain: float = 123.0               # 論文の g: W_in, W_fb ~ N(0, 1) / sqrt(g)
+    symmetric_eprop: bool = False           # True: Symmetric E-prop (B = W_out^T), False: ランダム固定 B
 
     # 時間・同一入力・不応期・更新間隔・先読み予測設定 [ms / frames]
     dt: float = 1.0
@@ -444,9 +446,13 @@ class PredictiveEPropNetwork(nn.Module):
                 e_bar_bar.mul_(decay_d).add_(q_e)
                 q_e.mul_(decay_r).add_(e_trace, alpha=syn_scale)
 
-                # 学習シグナル誤差因子 L_tilde_i^t = sum_k B_{ik} (y_k^t - x_k^t)
-                # (1 / (tau_r * tau_d) は e_bar_bar 側に厳密に含まれているためここでは掛けない)
-                L_t = torch.matmul(d_t, self.B.t())
+                # 学習シグナル誤差因子 L_tilde_i^t
+                # - symmetric_eprop=True : B = W_out^T (Symmetric E-prop)
+                # - symmetric_eprop=False: ランダム固定行列 B (Broadcast Alignment)
+                if cfg.symmetric_eprop:
+                    L_t = torch.matmul(d_t, self.w_out)
+                else:
+                    L_t = torch.matmul(d_t, self.B.t())
 
                 # 再帰重み勾配: dE/dW_rec ~= sum_t L_tilde^t * e_bar_bar^{t - delta}
                 if delta == 0:
