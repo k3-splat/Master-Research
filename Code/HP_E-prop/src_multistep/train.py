@@ -8,6 +8,7 @@ Supports:
   - Causal multi-frame future prediction horizon (`--pred_horizon_frames`)
   - Symmetric E-prop (`--symmetric_eprop`, B_k = W^{top, k}^T) vs Random-B
   - Optional freezing of feedforward input weights (`--freeze_w_bottom`)
+  - Configurable per-layer time constants and ALIF ratios (`--alif_ratio_min/max`)
   - Unified `input_scale` via HPEPropConfig
   - Automatic recording of dataset `preprocess_meta.json` into `config.json`
   - Timestamped save directories, checkpointing (compatible with `eval_ctc_z_bar_bar.py`),
@@ -17,7 +18,10 @@ Usage:
     python3 src/train.py \
         --timit_dir Code/HP_E-prop/data/processed/timit_v1 \
         --feature_type fbank --input_scale 1.0 --n_layers 2 --n_hidden 512 \
-        --symmetric_eprop --pred_horizon_frames 3 --epochs 3
+        --symmetric_eprop --pred_horizon_frames 3 \
+        --tau_mem_min 20.0 --tau_mem_max 20.0 \
+        --tau_alif_min 200.0 --tau_alif_max 200.0 \
+        --alif_ratio_min 0.6667 --alif_ratio_max 0.6667 --epochs 3
 """
 
 from __future__ import annotations
@@ -148,6 +152,7 @@ def train_timit(cfg: HPEPropConfig) -> HPEPropNetwork:
         f"mode={eprop_mode} | w_bottom={w_bot_mode} | "
         f"feature={cfg.feature_type} (dim={cfg.n_in}, scale={cfg.input_scale:g}) | "
         f"sizes={cfg.layer_sizes} | rec_sparsity={cfg.rec_sparsity} | "
+        f"alif_ratios={[round(x, 2) for x in cfg.alif_ratios]} | "
         f"horizon={horizon_desc} | "
         f"tau_mem={[round(x, 1) for x in cfg.tau_mems]} | "
         f"tau_alif={[round(x, 1) for x in cfg.tau_alifs]} | "
@@ -324,6 +329,8 @@ def parse_args() -> argparse.Namespace:
         default="",
         help="Optional comma-separated sizes per layer, e.g. '256,128,128,128'",
     )
+    parser.add_argument("--alif_ratio_min", type=float, default=default_cfg.alif_ratio_min)
+    parser.add_argument("--alif_ratio_max", type=float, default=default_cfg.alif_ratio_max)
     parser.add_argument("--rec_sparsity", type=float, default=default_cfg.rec_sparsity)
     parser.add_argument(
         "--symmetric_eprop",
@@ -386,6 +393,8 @@ if __name__ == "__main__":
         n_layers=n_layers,
         n_hidden=args.n_hidden,
         layer_sizes=parsed_layer_sizes,
+        alif_ratio_min=args.alif_ratio_min,
+        alif_ratio_max=args.alif_ratio_max,
         rec_sparsity=args.rec_sparsity,
         symmetric_eprop=args.symmetric_eprop,
         freeze_w_bottom=args.freeze_w_bottom,
