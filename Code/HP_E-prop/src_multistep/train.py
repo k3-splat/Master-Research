@@ -8,6 +8,7 @@ Supports:
   - Causal multi-frame future prediction horizon (`--pred_horizon_frames`)
   - Symmetric E-prop (`--symmetric_eprop`, B_k = W^{top, k}^T) vs Random-B
   - Optional freezing of feedforward input weights (`--freeze_w_bottom`)
+  - Configurable top-down weight initialization scale (`--w_top_init_scale`, e.g. 0.0)
   - Configurable per-layer time constants and ALIF ratios (`--alif_ratio_min/max`)
   - Unified `input_scale` via HPEPropConfig
   - Automatic recording of dataset `preprocess_meta.json` into `config.json`
@@ -18,10 +19,7 @@ Usage:
     python3 src/train.py \
         --timit_dir Code/HP_E-prop/data/processed/timit_v1 \
         --feature_type fbank --input_scale 1.0 --n_layers 2 --n_hidden 512 \
-        --symmetric_eprop --pred_horizon_frames 3 \
-        --tau_mem_min 20.0 --tau_mem_max 20.0 \
-        --tau_alif_min 200.0 --tau_alif_max 200.0 \
-        --alif_ratio_min 0.6667 --alif_ratio_max 0.6667 --epochs 3
+        --symmetric_eprop --w_top_init_scale 0.0 --pred_horizon_frames 3 --epochs 3
 """
 
 from __future__ import annotations
@@ -149,7 +147,7 @@ def train_timit(cfg: HPEPropConfig) -> HPEPropNetwork:
     w_bot_mode = "frozen" if cfg.freeze_w_bottom else "trainable"
     print(
         f"Initializing {L}-layer HP E-prop on {cfg.device} | "
-        f"mode={eprop_mode} | w_bottom={w_bot_mode} | "
+        f"mode={eprop_mode} | w_bottom={w_bot_mode} | w_top_init={cfg.w_top_init_scale:g} | "
         f"feature={cfg.feature_type} (dim={cfg.n_in}, scale={cfg.input_scale:g}) | "
         f"sizes={cfg.layer_sizes} | rec_sparsity={cfg.rec_sparsity} | "
         f"alif_ratios={[round(x, 2) for x in cfg.alif_ratios]} | "
@@ -342,6 +340,12 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Freeze feedforward weights w_bottom at random initialization (train only w_rec and w_top)",
     )
+    parser.add_argument(
+        "--w_top_init_scale",
+        type=float,
+        default=default_cfg.w_top_init_scale,
+        help="Initialization scale for w_top (0.0 for zero-init to prevent early L2 silencing)",
+    )
     parser.add_argument("--frame_repeat_ms", type=float, default=default_cfg.frame_repeat_ms)
     parser.add_argument(
         "--pred_horizon_frames",
@@ -398,6 +402,7 @@ if __name__ == "__main__":
         rec_sparsity=args.rec_sparsity,
         symmetric_eprop=args.symmetric_eprop,
         freeze_w_bottom=args.freeze_w_bottom,
+        w_top_init_scale=args.w_top_init_scale,
         frame_repeat_ms=args.frame_repeat_ms,
         pred_horizon_frames=args.pred_horizon_frames,
         update_interval_ms=args.update_interval_ms,

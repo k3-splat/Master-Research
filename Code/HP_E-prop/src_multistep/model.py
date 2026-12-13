@@ -71,6 +71,7 @@ class HPEPropConfig:
     rec_sparsity: float = 0.9               # 再帰結合のスパース率 (0.9 = 90%を0にマスク)
     symmetric_eprop: bool = False           # True: Symmetric E-prop (B_k = W^{top, k}^T), False: ランダム固定 B_k
     freeze_w_bottom: bool = False           # True: w_bottom を初期ランダム重みで固定 (w_rec, w_top のみ学習)
+    w_top_init_scale: float = 1.0           # w_top の初期化スケール (0.0 でゼロ初期化し初期ランダム予測ノイズを防止)
 
     # 時間・同一入力・不応期・更新間隔・先読み予測設定 [ms / frames]
     dt: float = 1.0
@@ -133,6 +134,9 @@ class HPEPropConfig:
 
         if self.pred_horizon_frames < 0:
             raise ValueError(f"pred_horizon_frames must be >= 0, got {self.pred_horizon_frames}.")
+
+        if self.w_top_init_scale < 0.0:
+            raise ValueError(f"w_top_init_scale must be >= 0.0, got {self.w_top_init_scale}.")
 
         if self.layer_sizes is not None:
             self.layer_sizes = tuple(int(x) for x in self.layer_sizes)
@@ -478,9 +482,13 @@ class HPEPropNetwork(nn.Module):
                     requires_grad=(not cfg.freeze_w_bottom),
                 )
             )
-            self.w_top.append(
-                nn.Parameter(torch.randn(n_lower, n_curr, device=dev, dtype=dt) / math.sqrt(n_curr))
-            )
+            if cfg.w_top_init_scale == 0.0:
+                w_top_init = torch.zeros(n_lower, n_curr, device=dev, dtype=dt)
+            else:
+                w_top_init = (
+                    torch.randn(n_lower, n_curr, device=dev, dtype=dt) / math.sqrt(n_curr)
+                ) * cfg.w_top_init_scale
+            self.w_top.append(nn.Parameter(w_top_init))
             self.register_buffer(
                 f"B_{k}",
                 torch.randn(n_curr, n_lower, device=dev, dtype=dt) / math.sqrt(n_lower),

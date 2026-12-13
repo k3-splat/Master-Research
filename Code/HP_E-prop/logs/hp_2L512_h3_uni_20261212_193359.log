@@ -1,0 +1,41 @@
+=== Start: 2026-12-12 19:33:59 | Log: /home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/logs/hp_2L512_h3_uni_20261212_193359.log ===
+=== [1/4] Stage-1 Training: 2L Symmetric HP E-prop (Uniform: tau_mem=20, tau_alif=200, alif=0.67) ===
+Initializing 2-layer HP E-prop on cuda | mode=symmetric(B=W_top^T) | w_bottom=trainable | feature=fbank (dim=123, scale=1) | sizes=(512, 512) | rec_sparsity=0.9 | alif_ratios=[0.67, 0.67] | horizon=3f(15steps) | tau_mem=[20.0, 20.0] | tau_alif=[200.0, 200.0] | tau_r=2.0, tau_d=5.0 | update=100ms | batch_size=8 | lr=0.0001, c_reg=10.0, f_target=30.0Hz | save_dir=/home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/runs/hp_eprop_2L512_h3_sym_uniform_20261212_193400
+  Epoch 01 [0050/0462] (13.30s/b) | E0:37.2289 | E1:1.5812 | Reg:1.15363 | FR[Hz](L1:62.3, L2:24.1)
+  Epoch 01 [0100/0462] (13.22s/b) | E0:33.8035 | E1:1.6270 | Reg:1.24252 | FR[Hz](L1:62.0, L2:18.6)
+  Epoch 01 [0150/0462] (13.31s/b) | E0:37.5685 | E1:1.8103 | Reg:1.13922 | FR[Hz](L1:63.2, L2:12.6)
+  Epoch 01 [0200/0462] (13.36s/b) | E0:35.5420 | E1:1.9096 | Reg:1.13931 | FR[Hz](L1:61.9, L2:7.6)
+  Epoch 01 [0250/0462] (13.44s/b) | E0:34.3532 | E1:2.0343 | Reg:1.15950 | FR[Hz](L1:62.7, L2:5.3)
+  Epoch 01 [0300/0462] (13.41s/b) | E0:27.4071 | E1:1.9252 | Reg:1.09145 | FR[Hz](L1:58.8, L2:3.7)
+  Epoch 01 [0350/0462] (13.45s/b) | E0:29.2445 | E1:2.0698 | Reg:1.10268 | FR[Hz](L1:60.1, L2:3.0)
+  Epoch 01 [0400/0462] (13.39s/b) | E0:28.4036 | E1:2.1090 | Reg:1.12895 | FR[Hz](L1:58.2, L2:2.6)
+  Epoch 01 [0450/0462] (13.39s/b) | E0:32.7663 | E1:2.2764 | Reg:1.06425 | FR[Hz](L1:60.1, L2:2.0)
+  Epoch 01 [0462/0462] (13.40s/b) | E0:31.3797 | E1:2.2172 | Reg:0.97232 | FR[Hz](L1:58.4, L2:2.0)
+Epoch 01/03 (103.9 min) | Train E0:35.7176, E1:1.9808, Reg:1.14343, FR[Hz](L1:62.0, L2:10.1) | Dev E0:30.7134, E1:2.1961 [BEST]
+  Epoch 02 [0050/0462] (13.13s/b) | E0:28.9960 | E1:2.2151 | Reg:0.98154 | FR[Hz](L1:56.3, L2:1.8)
+  Epoch 02 [0100/0462] (13.26s/b) | E0:33.7217 | E1:2.4529 | Reg:1.03087 | FR[Hz](L1:60.5, L2:1.3)
+  Epoch 02 [0150/0462] (13.17s/b) | E0:31.7694 | E1:2.3961 | Reg:0.95159 | FR[Hz](L1:57.0, L2:1.2)
+  Epoch 02 [0200/0462] (13.28s/b) | E0:30.2276 | E1:2.4232 | Reg:1.00813 | FR[Hz](L1:57.2, L2:1.2)
+  Epoch 02 [0250/0462] (13.28s/b) | E0:33.0959 | E1:2.5651 | Reg:1.07901 | FR[Hz](L1:58.8, L2:1.3)
+  Epoch 02 [0300/0462] (13.25s/b) | E0:27.1825 | E1:2.2206 | Reg:0.89147 | FR[Hz](L1:51.4, L2:1.0)
+  Epoch 02 [0350/0462] (13.29s/b) | E0:29.7873 | E1:2.4346 | Reg:0.92874 | FR[Hz](L1:54.0, L2:1.0)
+  Epoch 02 [0400/0462] (13.28s/b) | E0:30.5302 | E1:2.4516 | Reg:0.92469 | FR[Hz](L1:52.0, L2:0.9)
+  Epoch 02 [0450/0462] (13.29s/b) | E0:29.8385 | E1:2.4357 | Reg:0.87654 | FR[Hz](L1:51.7, L2:0.8)
+  Epoch 02 [0462/0462] (13.31s/b) | E0:26.5656 | E1:2.3232 | Reg:0.96733 | FR[Hz](L1:51.4, L2:0.8)
+Epoch 02/03 (103.2 min) | Train E0:30.1975, E1:2.3641, Reg:0.97045, FR[Hz](L1:55.6, L2:1.2) | Dev E0:27.9361, E1:2.3671 [BEST]
+[LR Decay] Epoch 03 -> lr=5e-05
+  Epoch 03 [0050/0462] (13.74s/b) | E0:31.9723 | E1:2.4894 | Reg:0.91300 | FR[Hz](L1:53.0, L2:0.8)
+  Epoch 03 [0100/0462] (13.53s/b) | E0:26.1758 | E1:2.3242 | Reg:0.88703 | FR[Hz](L1:50.6, L2:0.8)
+  Epoch 03 [0150/0462] (13.62s/b) | E0:26.6370 | E1:2.3261 | Reg:0.84730 | FR[Hz](L1:49.7, L2:0.7)
+  Epoch 03 [0200/0462] (13.61s/b) | E0:27.2536 | E1:2.3799 | Reg:0.76475 | FR[Hz](L1:49.1, L2:0.7)
+  Epoch 03 [0250/0462] (13.54s/b) | E0:24.4130 | E1:2.1925 | Reg:0.87844 | FR[Hz](L1:47.4, L2:0.8)
+  Epoch 03 [0300/0462] (13.54s/b) | E0:22.3617 | E1:2.2071 | Reg:0.84064 | FR[Hz](L1:46.3, L2:0.8)
+  Epoch 03 [0350/0462] (13.50s/b) | E0:30.7275 | E1:2.4990 | Reg:0.81734 | FR[Hz](L1:50.8, L2:0.9)
+  Epoch 03 [0400/0462] (13.50s/b) | E0:28.5744 | E1:2.3662 | Reg:0.82737 | FR[Hz](L1:48.4, L2:0.8)
+  Epoch 03 [0450/0462] (13.42s/b) | E0:27.2693 | E1:2.3485 | Reg:0.82080 | FR[Hz](L1:48.3, L2:0.7)
+  Epoch 03 [0462/0462] (13.44s/b) | E0:26.9099 | E1:2.2832 | Reg:0.73263 | FR[Hz](L1:46.2, L2:0.7)
+Epoch 03/03 (104.2 min) | Train E0:28.3263, E1:2.3854, Reg:0.82818, FR[Hz](L1:49.8, L2:0.8) | Dev E0:27.0264, E1:2.3037 [BEST]
+
+Training finished. Best model saved to: /home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/runs/hp_eprop_2L512_h3_sym_uniform_20261212_193400/best_model.pt
+=== [2/4] Stage-2 CTC Eval: Trained 2L Sym Uniform HP E-prop (all layers) + EMA 0.7 ===
+python: can't open file '/home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/src_multistep/eval_ctc_z_bar_bar.py': [Errno 2] No such file or directory
