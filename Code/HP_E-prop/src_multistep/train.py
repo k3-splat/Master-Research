@@ -10,7 +10,9 @@ Supports:
   - Optional freezing of feedforward input weights (`--freeze_w_bottom`)
   - Configurable top-down weight initialization scale (`--w_top_init_scale`, e.g. 0.0)
   - Direct-only top-down weight update (`--direct_w_top`)
-  - Configurable per-layer time constants and ALIF ratios (`--alif_ratio_min/max`)
+  - Configurable per-layer membrane/adaptation/synaptic time constants
+    (`--tau_mem_min/max`, `--tau_alif_min/max`, `--tau_r_min/max`, `--tau_d_min/max`)
+    and ALIF ratios (`--alif_ratio_min/max`)
   - Unified `input_scale` via HPEPropConfig
   - Automatic recording of dataset `preprocess_meta.json` into `config.json`
   - Timestamped save directories, checkpointing (compatible with `eval_ctc_z_bar_bar.py`),
@@ -21,6 +23,7 @@ Usage:
         --timit_dir Code/HP_E-prop/data/processed/timit_v1 \
         --feature_type fbank --input_scale 1.0 --n_layers 2 --n_hidden 512 \
         --symmetric_eprop --w_top_init_scale 0.0 --direct_w_top \
+        --tau_r_min 2.0 --tau_r_max 5.0 --tau_d_min 5.0 --tau_d_max 20.0 \
         --pred_horizon_frames 3 --epochs 3
 """
 
@@ -157,7 +160,8 @@ def train_timit(cfg: HPEPropConfig) -> HPEPropNetwork:
         f"horizon={horizon_desc} | "
         f"tau_mem={[round(x, 1) for x in cfg.tau_mems]} | "
         f"tau_alif={[round(x, 1) for x in cfg.tau_alifs]} | "
-        f"tau_r={cfg.tau_r}, tau_d={cfg.tau_d} | "
+        f"tau_r={[round(x, 1) for x in cfg.tau_rs]} | "
+        f"tau_d={[round(x, 1) for x in cfg.tau_ds]} | "
         f"update={upd_desc} | batch_size={cfg.batch_size} | "
         f"lr={cfg.lr}, c_reg={cfg.c_reg}, f_target={cfg.f_target_hz}Hz | "
         f"save_dir={cfg.save_dir}"
@@ -372,8 +376,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--tau_mem_max", type=float, default=default_cfg.tau_mem_max)
     parser.add_argument("--tau_alif_min", type=float, default=default_cfg.tau_alif_min)
     parser.add_argument("--tau_alif_max", type=float, default=default_cfg.tau_alif_max)
-    parser.add_argument("--tau_r", type=float, default=default_cfg.tau_r)
-    parser.add_argument("--tau_d", type=float, default=default_cfg.tau_d)
+    parser.add_argument("--tau_r", type=float, default=default_cfg.tau_r, help="Uniform synaptic rise time constant [ms] (used when --tau_r_min/max omitted)")
+    parser.add_argument("--tau_d", type=float, default=default_cfg.tau_d, help="Uniform synaptic decay time constant [ms] (used when --tau_d_min/max omitted)")
+    parser.add_argument("--tau_r_min", type=float, default=None, help="Layer-1 synaptic rise time constant [ms]")
+    parser.add_argument("--tau_r_max", type=float, default=None, help="Top-layer synaptic rise time constant [ms]")
+    parser.add_argument("--tau_d_min", type=float, default=None, help="Layer-1 synaptic decay time constant [ms]")
+    parser.add_argument("--tau_d_max", type=float, default=None, help="Top-layer synaptic decay time constant [ms]")
     parser.add_argument("--c_reg", type=float, default=default_cfg.c_reg)
     parser.add_argument("--f_target_hz", type=float, default=default_cfg.f_target_hz)
     parser.add_argument("--batch_size", type=int, default=default_cfg.batch_size)
@@ -422,6 +430,10 @@ if __name__ == "__main__":
         tau_alif_max=args.tau_alif_max,
         tau_r=args.tau_r,
         tau_d=args.tau_d,
+        tau_r_min=args.tau_r_min,
+        tau_r_max=args.tau_r_max,
+        tau_d_min=args.tau_d_min,
+        tau_d_max=args.tau_d_max,
         c_reg=args.c_reg,
         f_target_hz=args.f_target_hz,
         batch_size=args.batch_size,
