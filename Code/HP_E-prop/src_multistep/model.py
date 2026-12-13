@@ -72,6 +72,7 @@ class HPEPropConfig:
     symmetric_eprop: bool = False           # True: Symmetric E-prop (B_k = W^{top, k}^T), False: ランダム固定 B_k
     freeze_w_bottom: bool = False           # True: w_bottom を初期ランダム重みで固定 (w_rec, w_top のみ学習)
     w_top_init_scale: float = 1.0           # w_top の初期化スケール (0.0 でゼロ初期化し初期ランダム予測ノイズを防止)
+    direct_w_top: bool = False              # True: w_top を直接予測誤差勾配 (-e^{(k)} z_bar_bar^T) のみで更新
 
     # 時間・同一入力・不応期・更新間隔・先読み予測設定 [ms / frames]
     dt: float = 1.0
@@ -510,9 +511,9 @@ class HPEPropNetwork(nn.Module):
             )
 
         self.et_rec: List[EligibilityTrace2D] = []
-        self.et_bottom: List[EligibilityTrace2D] = []
+        self.et_bottom: List[Optional[EligibilityTrace2D]] = []
         self.et_top_self: List[Optional[EligibilityTrace2D]] = []
-        self.et_top_upper: List[EligibilityTrace2D] = []
+        self.et_top_upper: List[Optional[EligibilityTrace2D]] = []
         self.e_prev: List[torch.Tensor] = []
 
     def load_state_dict(
@@ -558,7 +559,7 @@ class HPEPropNetwork(nn.Module):
         return w
 
     @torch.no_grad()
-    def reset_state(self, batch_size: int) -> None:
+    def reset_state(self, batch_size: int, allocate_traces: bool = True) -> None:
         cfg = self.cfg
         for layer in self.layers:
             layer.reset_state(batch_size)
@@ -569,15 +570,23 @@ class HPEPropNetwork(nn.Module):
         self.et_top_upper = []
         self.e_prev = []
 
+        alloc_bot = allocate_traces and (not cfg.freeze_w_bottom)
+        alloc_indirect_top = allocate_traces and (not cfg.direct_w_top)
+
         for k in range(self.n_layers):
             n_lower = self.dims[k]
             n_curr = self.dims[k + 1]
-            self.et_rec.append(EligibilityTrace2D(batch_size, n_curr, n_curr, cfg))
-            self.et_bottom.append(EligibilityTrace2D(batch_size, n_curr, n_lower, cfg))
-            self.et_top_self.append(
-                EligibilityTrace2D(batch_size, n_lower, n_curr, cfg) if k >= 1 else None
+            if allocate_traces:
+                self.et_rec.append(EligibilityTrace2D(batch_size, n_curr, n_curr, cfg))
+            self.et_bottom.append(
+                EligibilityTrace2D(batch_size, n_curr, n_lower, cfg) if alloc_bot else None
             )
-            self.et_top_upper.append(EligibilityTrace2D(batch_size, n_curr, n_curr, cfg))
+            self.et_top_self.append(
+                EligibilityTrace2D(batch_size, n_lower, n_curr, cfg) if (alloc_indirect_top and k >= 1) else None
+            )
+            self.et_top_upper.append(
+                EligibilityTrace2D(batch_size, n_curr, n_curr, cfg) if alloc_indirect_top else None
+            )
             self.e_prev.append(torch.zeros(batch_size, n_lower, device=cfg.device, dtype=cfg.dtype))
 
     @torch.no_grad()
@@ -597,6 +606,9 @@ class HPEPropNetwork(nn.Module):
         順伝播・オンライン学習を実行する。
         - 第1層の予測誤差は e^{(0), t} = x^t - W^{top, (0)} z_bar_bar^{(1), t - delta}
           (delta = cfg.pred_horizon_steps; pred_horizon_frames=0 で従来の delta=1 と同一)
+        - cfg.direct_w_top=True のとき、W^{top} は直接予測誤差勾配 (-e^{(k)} z_bar_bar^T) のみで更新。
+        - cfg.direct_w_top=False のとき、w_top.1 の自層側間接勾配 et_top_self[1] にも
+          delta ステップ前参照のリングバッファを適用し、先読み予測 (delta > 1) の時刻を厳密に整合させる。
         - 更新間隔は cfg.update_interval_steps に従う (None ならバッチ末尾で1回更新)。
         """
         cfg = self.cfg
@@ -605,6 +617,7 @@ class HPEPropNetwork(nn.Module):
         update_steps = cfg.update_interval_steps
         delta = cfg.pred_horizon_steps  # >= 1
         train_w_bottom = train and (not cfg.freeze_w_bottom)
+        use_indirect_w_top = train and (not cfg.direct_w_top)
 
         # 入力スケーリング (非破壊的に適用)
         if cfg.input_scale != 1.0:
@@ -621,7 +634,7 @@ class HPEPropNetwork(nn.Module):
         valid_steps_per_sample = m_seq.sum(dim=1, keepdim=True).clamp(min=1.0)
         valid_steps = m_seq.sum().clamp(min=1.0).item()
 
-        self.reset_state(batch_size)
+        self.reset_state(batch_size, allocate_traces=train)
 
         grad_acc = {
             name: torch.zeros_like(p)
@@ -686,15 +699,29 @@ class HPEPropNetwork(nn.Module):
                 if train_w_bottom
                 else None
             )
-            et_top_upper0_hist = torch.zeros(
-                (et_hist_len, batch_size, self.layer_sizes[0], self.layer_sizes[0]),
-                device=x_seq.device,
-                dtype=x_seq.dtype,
+            et_top_upper0_hist = (
+                torch.zeros(
+                    (et_hist_len, batch_size, self.layer_sizes[0], self.layer_sizes[0]),
+                    device=x_seq.device,
+                    dtype=x_seq.dtype,
+                )
+                if use_indirect_w_top
+                else None
+            )
+            et_top_self1_hist = (
+                torch.zeros(
+                    (et_hist_len, batch_size, self.layer_sizes[0], self.layer_sizes[1]),
+                    device=x_seq.device,
+                    dtype=x_seq.dtype,
+                )
+                if (use_indirect_w_top and L > 1)
+                else None
             )
         else:
             et_rec0_hist = None
             et_bot0_hist = None
             et_top_upper0_hist = None
+            et_top_self1_hist = None
 
         w_rec_eff = [self.w_rec[k] * self.get_rec_mask(k) for k in range(L)]
         f_target = cfg.f_target_per_step
@@ -746,33 +773,43 @@ class HPEPropNetwork(nn.Module):
                         layer_k.z_bar_bar_prev, mask_t=m_t,
                     )
                     if train_w_bottom:
-                        self.et_bottom[k].update(
+                        et_bot_k = self.et_bottom[k]
+                        assert et_bot_k is not None
+                        et_bot_k.update(
                             layer_k.alpha, layer_k.rho, layer_k.beta,
                             layer_k.psi_prev, layer_k.psi, layer_k.b_prev, layer_k.z_prev,
                             self.e_prev[k], mask_t=m_t,
                         )
-                    top_upper_pre = z_l1_delayed_prev if k == 0 else layer_k.z_bar_bar_prev2
-                    self.et_top_upper[k].update(
-                        layer_k.alpha, layer_k.rho, layer_k.beta,
-                        layer_k.psi_prev, layer_k.psi, layer_k.b_prev, layer_k.z_prev,
-                        top_upper_pre, mask_t=m_t,
-                    )
-                    if k >= 1:
-                        et_self_k = self.et_top_self[k]
-                        assert et_self_k is not None
-                        layer_lower = self.layers[k - 1]
-                        et_self_k.update(
-                            layer_lower.alpha, layer_lower.rho, layer_lower.beta,
-                            layer_lower.psi_prev, layer_lower.psi, layer_lower.b_prev, layer_lower.z_prev,
-                            layer_k.z_bar_bar_prev2, mask_t=m_t,
+                    if use_indirect_w_top:
+                        et_top_up_k = self.et_top_upper[k]
+                        assert et_top_up_k is not None
+                        top_upper_pre = z_l1_delayed_prev if k == 0 else layer_k.z_bar_bar_prev2
+                        et_top_up_k.update(
+                            layer_k.alpha, layer_k.rho, layer_k.beta,
+                            layer_k.psi_prev, layer_k.psi, layer_k.b_prev, layer_k.z_prev,
+                            top_upper_pre, mask_t=m_t,
                         )
+                        if k >= 1:
+                            et_self_k = self.et_top_self[k]
+                            assert et_self_k is not None
+                            layer_lower = self.layers[k - 1]
+                            et_self_k.update(
+                                layer_lower.alpha, layer_lower.rho, layer_lower.beta,
+                                layer_lower.psi_prev, layer_lower.psi, layer_lower.b_prev, layer_lower.z_prev,
+                                layer_k.z_bar_bar_prev2, mask_t=m_t,
+                            )
 
-                assert et_rec0_hist is not None and et_top_upper0_hist is not None
+                assert et_rec0_hist is not None
                 et_rec0_hist[t % et_hist_len].copy_(self.et_rec[0].e_bar_bar)
                 if train_w_bottom:
-                    assert et_bot0_hist is not None
+                    assert et_bot0_hist is not None and self.et_bottom[0] is not None
                     et_bot0_hist[t % et_hist_len].copy_(self.et_bottom[0].e_bar_bar)
-                et_top_upper0_hist[t % et_hist_len].copy_(self.et_top_upper[0].e_bar_bar)
+                if use_indirect_w_top:
+                    assert et_top_upper0_hist is not None and self.et_top_upper[0] is not None
+                    et_top_upper0_hist[t % et_hist_len].copy_(self.et_top_upper[0].e_bar_bar)
+                    if L > 1:
+                        assert et_top_self1_hist is not None and self.et_top_self[1] is not None
+                        et_top_self1_hist[t % et_hist_len].copy_(self.et_top_self[1].e_bar_bar)
 
                 # --- 第1層 (k=0) の学習シグナル適用 ---
                 # (a) 上位層誤差由来 e^{(1), t} -> 現在時刻 t の e_bar_bar へ適用
@@ -782,13 +819,19 @@ class HPEPropNetwork(nn.Module):
                         torch.einsum("bi,bij->ij", L_self_0, self.et_rec[0].e_bar_bar)
                     )
                     if train_w_bottom:
+                        assert self.et_bottom[0] is not None
                         grad_acc["w_bottom.0"].add_(
                             torch.einsum("bi,bij->ij", L_self_0, self.et_bottom[0].e_bar_bar)
                         )
-                    weighted_top_self0 = torch.einsum(
-                        "bm,bmj->mj", L_self_0, self.et_top_upper[0].e_bar_bar
-                    )
-                    grad_acc["w_top.0"].sub_(torch.matmul(self.w_bottom[0].t(), weighted_top_self0))
+                    if use_indirect_w_top:
+                        assert self.et_top_upper[0] is not None and self.et_top_self[1] is not None
+                        weighted_top_self0 = torch.einsum(
+                            "bm,bmj->mj", L_self_0, self.et_top_upper[0].e_bar_bar
+                        )
+                        grad_acc["w_top.0"].sub_(torch.matmul(self.w_bottom[0].t(), weighted_top_self0))
+                        grad_acc["w_top.1"].add_(
+                            torch.einsum("bi,bij->ij", L_self_0, self.et_top_self[1].e_bar_bar)
+                        )
 
                 # (b) 入力層誤差フィードバック -B^{(0)} e^{(0), t} -> delta ステップ前の e_bar_bar へ適用
                 if t >= delta:
@@ -802,16 +845,21 @@ class HPEPropNetwork(nn.Module):
                         grad_acc["w_bottom.0"].add_(
                             torch.einsum("bi,bij->ij", L_fb_0, et_bot0_hist[idx_d])
                         )
-                    weighted_top_fb0 = torch.einsum(
-                        "bm,bmj->mj", L_fb_0, et_top_upper0_hist[idx_d]
-                    )
-                    grad_acc["w_top.0"].sub_(torch.matmul(self.w_bottom[0].t(), weighted_top_fb0))
+                    if use_indirect_w_top:
+                        assert et_top_upper0_hist is not None
+                        weighted_top_fb0 = torch.einsum(
+                            "bm,bmj->mj", L_fb_0, et_top_upper0_hist[idx_d]
+                        )
+                        grad_acc["w_top.0"].sub_(torch.matmul(self.w_bottom[0].t(), weighted_top_fb0))
+                        if L > 1:
+                            assert et_top_self1_hist is not None
+                            grad_acc["w_top.1"].add_(
+                                torch.einsum("bi,bij->ij", L_fb_0, et_top_self1_hist[idx_d])
+                            )
 
                 # --- 第2層以降 (k >= 1) の学習シグナル適用 (従来通り 1 ステップ先予測) ---
                 if t > 0 and L > 1:
                     L_prev: List[Optional[torch.Tensor]] = [None] * L
-                    # w_top.1 の自層側 (k-1 = 0) にも時刻 t-1 の学習シグナルを整合させる
-                    L_prev[0] = self.e_prev[1] - torch.matmul(e_curr[0], self.get_B(0).t())
                     for k in range(1, L):
                         fb = torch.matmul(e_curr[k], self.get_B(k).t())
                         if k < L - 1:
@@ -826,21 +874,28 @@ class HPEPropNetwork(nn.Module):
                             torch.einsum("bi,bij->ij", L_k, self.et_rec[k].e_bar_bar_prev)
                         )
                         if train_w_bottom:
+                            et_bot_k = self.et_bottom[k]
+                            assert et_bot_k is not None
                             grad_acc[f"w_bottom.{k}"].add_(
-                                torch.einsum("bi,bij->ij", L_k, self.et_bottom[k].e_bar_bar_prev)
+                                torch.einsum("bi,bij->ij", L_k, et_bot_k.e_bar_bar_prev)
                             )
-                        weighted_top_upper = torch.einsum(
-                            "bm,bmj->mj", L_k, self.et_top_upper[k].e_bar_bar_prev
-                        )
-                        grad_acc[f"w_top.{k}"].sub_(torch.matmul(self.w_bottom[k].t(), weighted_top_upper))
+                        if use_indirect_w_top:
+                            et_top_up_k = self.et_top_upper[k]
+                            assert et_top_up_k is not None
+                            weighted_top_upper = torch.einsum(
+                                "bm,bmj->mj", L_k, et_top_up_k.e_bar_bar_prev
+                            )
+                            grad_acc[f"w_top.{k}"].sub_(torch.matmul(self.w_bottom[k].t(), weighted_top_upper))
 
-                        et_self_k = self.et_top_self[k]
-                        assert et_self_k is not None
-                        L_lower = L_prev[k - 1]
-                        assert L_lower is not None
-                        grad_acc[f"w_top.{k}"].add_(
-                            torch.einsum("bi,bij->ij", L_lower, et_self_k.e_bar_bar_prev)
-                        )
+                            # k == 1 の et_top_self[1] は第1層の (a)/(b) ブロックで delta 整合適用済み
+                            if k >= 2:
+                                et_self_k = self.et_top_self[k]
+                                assert et_self_k is not None
+                                L_lower = L_prev[k - 1]
+                                assert L_lower is not None
+                                grad_acc[f"w_top.{k}"].add_(
+                                    torch.einsum("bi,bij->ij", L_lower, et_self_k.e_bar_bar_prev)
+                                )
 
                 # --- w_top の直接勾配項 (-e^{(k), t} z_bar_bar^T) ---
                 grad_acc["w_top.0"].sub_(torch.einsum("bi,bj->ij", e_curr[0], z_l1_delayed))
@@ -891,20 +946,25 @@ class HPEPropNetwork(nn.Module):
                                     torch.einsum("bi,bij->ij", L_reg[k], self.et_rec[k].e_sum)
                                 )
                                 if train_w_bottom:
+                                    et_bot_k = self.et_bottom[k]
+                                    assert et_bot_k is not None
                                     grad_acc[f"w_bottom.{k}"].add_(
-                                        torch.einsum("bi,bij->ij", L_reg[k], self.et_bottom[k].e_sum)
+                                        torch.einsum("bi,bij->ij", L_reg[k], et_bot_k.e_sum)
                                     )
-                                weighted_reg_top = torch.einsum(
-                                    "bm,bmj->mj", L_reg[k], self.et_top_upper[k].e_sum
-                                )
-                                grad_acc[f"w_top.{k}"].sub_(torch.matmul(self.w_bottom[k].t(), weighted_reg_top))
+                                if use_indirect_w_top:
+                                    et_top_up_k = self.et_top_upper[k]
+                                    assert et_top_up_k is not None
+                                    weighted_reg_top = torch.einsum(
+                                        "bm,bmj->mj", L_reg[k], et_top_up_k.e_sum
+                                    )
+                                    grad_acc[f"w_top.{k}"].sub_(torch.matmul(self.w_bottom[k].t(), weighted_reg_top))
 
-                                if k >= 1:
-                                    et_self_k = self.et_top_self[k]
-                                    assert et_self_k is not None
-                                    grad_acc[f"w_top.{k}"].add_(
-                                        torch.einsum("bi,bij->ij", L_reg[k - 1], et_self_k.e_sum)
-                                    )
+                                    if k >= 1:
+                                        et_self_k = self.et_top_self[k]
+                                        assert et_self_k is not None
+                                        grad_acc[f"w_top.{k}"].add_(
+                                            torch.einsum("bi,bij->ij", L_reg[k - 1], et_self_k.e_sum)
+                                        )
 
                         self.optimizer.zero_grad()
                         for name, p in self.named_parameters():
@@ -935,11 +995,16 @@ class HPEPropNetwork(nn.Module):
                     for k in range(L):
                         self.et_rec[k].e_sum.zero_()
                         if train_w_bottom:
-                            self.et_bottom[k].e_sum.zero_()
-                        self.et_top_upper[k].e_sum.zero_()
-                        et_self_k = self.et_top_self[k]
-                        if et_self_k is not None:
-                            et_self_k.e_sum.zero_()
+                            et_bot_k = self.et_bottom[k]
+                            assert et_bot_k is not None
+                            et_bot_k.e_sum.zero_()
+                        if use_indirect_w_top:
+                            et_top_up_k = self.et_top_upper[k]
+                            assert et_top_up_k is not None
+                            et_top_up_k.e_sum.zero_()
+                            et_self_k = self.et_top_self[k]
+                            if et_self_k is not None:
+                                et_self_k.e_sum.zero_()
 
                 for k in range(L):
                     win_spikes[k].zero_()
