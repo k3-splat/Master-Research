@@ -17,6 +17,12 @@ Prediction timing convention:
   - Higher layers (k>=1): same-timestep hierarchical predictive coding (no extra 1-step shift)
       e^{(k), t} = z_bar_bar^{(k), t} - W^{top, (k)} z_bar_bar^{(k+1), t}
 
+Causal Masked Predictive Coding (optional, active only when train=True):
+  - Time & frequency masking applied to sensory input during Stage-1 training,
+    while the prediction target remains the clean unmasked x^t (phonemic restoration).
+  - Can be configured via HPEPropConfig fields or environment variables:
+      HP_MASK_TIME_PROB, HP_MASK_TIME_LEN, HP_MASK_FREQ_PROB, HP_MASK_FREQ_WIDTH, HP_MASK_MODE
+
 Contains:
   - HPEPropConfig
   - EligibilityTrace2D
@@ -27,6 +33,7 @@ Contains:
 from __future__ import annotations
 
 import math
+import os
 from dataclasses import asdict, dataclass, field, fields
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
@@ -79,6 +86,13 @@ class HPEPropConfig:
     freeze_w_bottom: bool = False           # True: w_bottom を初期ランダム重みで固定 (w_rec, w_top のみ学習)
     w_top_init_scale: float = 1.0           # w_top の初期化スケール (0.0 でゼロ初期化し初期ランダム予測ノイズを防止)
     direct_w_top: bool = False              # True: w_top を直接予測誤差勾配 (-e^{(k)} z_bar_bar^T) のみで更新
+
+    # 因果的 Masked Predictive Coding (Stage-1 学習時のみ有効; None の場合は環境変数を参照し未設定なら無効)
+    mask_time_prob: Optional[float] = None  # 時間マスク目標割合 (例: 0.20 = 約20%のフレームをマスク)
+    mask_time_len: Optional[int] = None     # 時間マスクの最大連続フレーム長 (例: 4 = 2..4フレーム連続マスク)
+    mask_freq_prob: Optional[float] = None  # 周波数マスク適用確率/発話 (例: 0.50 = 50%の発話に帯域マスク)
+    mask_freq_width: Optional[int] = None   # 周波数マスク最大帯域幅 (基本帯域数; FBANK41ch中 例: 8)
+    mask_mode: Optional[str] = None         # "precision" (精度重み0で誤差遮断) または "zero_input" (入力0置換)
 
     # 時間・同一入力・不応期・更新間隔・先読み予測設定 [ms / frames]
     dt: float = 1.0
@@ -149,6 +163,43 @@ class HPEPropConfig:
 
         if self.w_top_init_scale < 0.0:
             raise ValueError(f"w_top_init_scale must be >= 0.0, got {self.w_top_init_scale}.")
+
+        # 因果的 Masked Predictive Coding パラメータ解決 (未指定時は環境変数→デフォルト0.0)
+        if self.mask_time_prob is None:
+            self.mask_time_prob = float(os.environ.get("HP_MASK_TIME_PROB", "0.0"))
+        else:
+            self.mask_time_prob = float(self.mask_time_prob)
+
+        if self.mask_time_len is None:
+            self.mask_time_len = int(os.environ.get("HP_MASK_TIME_LEN", "4"))
+        else:
+            self.mask_time_len = int(self.mask_time_len)
+
+        if self.mask_freq_prob is None:
+            self.mask_freq_prob = float(os.environ.get("HP_MASK_FREQ_PROB", "0.0"))
+        else:
+            self.mask_freq_prob = float(self.mask_freq_prob)
+
+        if self.mask_freq_width is None:
+            self.mask_freq_width = int(os.environ.get("HP_MASK_FREQ_WIDTH", "8"))
+        else:
+            self.mask_freq_width = int(self.mask_freq_width)
+
+        if self.mask_mode is None:
+            self.mask_mode = os.environ.get("HP_MASK_MODE", "precision")
+        else:
+            self.mask_mode = str(self.mask_mode)
+
+        if not (0.0 <= self.mask_time_prob < 1.0):
+            raise ValueError(f"mask_time_prob must be in [0.0, 1.0), got {self.mask_time_prob}.")
+        if self.mask_time_len < 1:
+            raise ValueError(f"mask_time_len must be >= 1, got {self.mask_time_len}.")
+        if not (0.0 <= self.mask_freq_prob <= 1.0):
+            raise ValueError(f"mask_freq_prob must be in [0.0, 1.0], got {self.mask_freq_prob}.")
+        if self.mask_freq_width < 0:
+            raise ValueError(f"mask_freq_width must be >= 0, got {self.mask_freq_width}.")
+        if self.mask_mode not in ("precision", "zero_input"):
+            raise ValueError(f"Unsupported mask_mode: {self.mask_mode}. Choose 'precision' or 'zero_input'.")
 
         # シナプス時定数 tau_r, tau_d の層別設定解決 (後方互換維持)
         if self.tau_r_min is None and self.tau_r_max is None:
@@ -221,6 +272,18 @@ class HPEPropConfig:
         if device is not None:
             filtered["device"] = device
         return cls(**filtered)
+
+    @property
+    def use_causal_mask(self) -> bool:
+        return (
+            (self.mask_time_prob is not None and self.mask_time_prob > 0.0)
+            or (
+                self.mask_freq_prob is not None
+                and self.mask_freq_prob > 0.0
+                and self.mask_freq_width is not None
+                and self.mask_freq_width > 0
+            )
+        )
 
     @property
     def frame_repeat_steps(self) -> int:
@@ -591,6 +654,13 @@ class HPEPropNetwork(nn.Module):
         self.et_top_upper: List[Optional[EligibilityTrace2D]] = []
         self.e_prev: List[torch.Tensor] = []
 
+        if cfg.use_causal_mask:
+            print(
+                f"[Causal Mask Enabled] mode={cfg.mask_mode} | "
+                f"time_prob={cfg.mask_time_prob:.2f} (max_len={cfg.mask_time_len}f) | "
+                f"freq_prob={cfg.mask_freq_prob:.2f} (max_width={cfg.mask_freq_width}ch)"
+            )
+
     def load_state_dict(
         self,
         state_dict: Mapping[str, Any],
@@ -632,6 +702,70 @@ class HPEPropNetwork(nn.Module):
         w = torch.randn(n, n, device=device, dtype=dtype) / math.sqrt(n)
         w.mul_(rec_mask)
         return w
+
+    @torch.no_grad()
+    def _sample_causal_keep_mask(
+        self,
+        batch_size: int,
+        num_frames: int,
+        n_in: int,
+        frame_mask: Optional[torch.Tensor],
+        device: torch.device,
+        dtype: torch.dtype,
+    ) -> torch.Tensor:
+        """
+        フレーム単位の因果的感覚マスク (keep_mask: 1.0=可視, 0.0=マスク) を生成する。
+        - 時間マスク: 各発話の有効フレームに対して、連続 2..mask_time_len フレームの欠損スパンを配置
+        - 周波数マスク: 静的+delta+delta-delta (n_in//3 単位) で同一周波数帯域を揃えてマスク
+        """
+        cfg = self.cfg
+        keep = torch.ones((batch_size, num_frames, n_in), device=device, dtype=dtype)
+
+        time_prob = cfg.mask_time_prob or 0.0
+        time_max_len = cfg.mask_time_len or 4
+        freq_prob = cfg.mask_freq_prob or 0.0
+        freq_max_width = cfg.mask_freq_width or 0
+
+        if frame_mask is not None:
+            valid_lens = frame_mask.sum(dim=1).to(torch.int64).tolist()
+        else:
+            valid_lens = [num_frames] * batch_size
+
+        # 1. 時間スパンマスク (発話ごとにランダム配置)
+        if time_prob > 0.0 and num_frames > 1:
+            min_len = min(2, time_max_len)
+            avg_len = 0.5 * (min_len + time_max_len)
+            for b in range(batch_size):
+                T_valid = int(valid_lens[b])
+                if T_valid <= 2:
+                    continue
+                n_spans = max(1, int(round((T_valid * time_prob) / max(1.0, avg_len))))
+                for _ in range(n_spans):
+                    span_len = int(torch.randint(min_len, time_max_len + 1, (1,)).item())
+                    span_len = min(span_len, T_valid - 1)
+                    # 先頭フレーム(t=0)は初期駆動のため残し、1..T_valid-span_len から開始
+                    max_start = max(1, T_valid - span_len)
+                    start = int(torch.randint(1, max_start + 1, (1,)).item())
+                    keep[b, start : start + span_len, :] = 0.0
+
+        # 2. 周波数帯域マスク (static / delta / delta-delta を同一周波数帯で連動マスク)
+        if freq_prob > 0.0 and freq_max_width > 0:
+            has_triplets = (n_in % 3 == 0)
+            n_base = (n_in // 3) if has_triplets else n_in
+            max_w = min(freq_max_width, n_base - 1)
+            if max_w >= 1:
+                for b in range(batch_size):
+                    if float(torch.rand(1).item()) < freq_prob:
+                        w = int(torch.randint(1, max_w + 1, (1,)).item())
+                        f0 = int(torch.randint(0, n_base - w + 1, (1,)).item())
+                        if has_triplets:
+                            keep[b, :, f0 : f0 + w] = 0.0
+                            keep[b, :, n_base + f0 : n_base + f0 + w] = 0.0
+                            keep[b, :, 2 * n_base + f0 : 2 * n_base + f0 + w] = 0.0
+                        else:
+                            keep[b, :, f0 : f0 + w] = 0.0
+
+        return keep
 
     @torch.no_grad()
     def reset_state(self, batch_size: int, allocate_traces: bool = True) -> None:
@@ -700,9 +834,11 @@ class HPEPropNetwork(nn.Module):
           (delta = cfg.pred_horizon_steps; pred_horizon_frames=0 で従来の delta=1 と同一)
         - 第2層以降 (k>=1) の予測誤差: e^{(k), t} = z_bar_bar^{(k), t} - W^{top, (k)} z_bar_bar^{(k+1), t}
           (同時刻 t の階層的予測符号化。学習シグナルも現在時刻 t のトレースへ直接適用)
+        - 因果的 Masked Predictive Coding (train=True かつ cfg.use_causal_mask=True のとき):
+          * precision モード: マスクされた感覚入力チャネルのボトムアップ誤差を0遮断し (e_in = e_loss * keep_mask)、
+            内部再帰・トップダウン動態で補完しつつ、クリーンな x^t に対する予測誤差 e_loss で学習する。
+          * zero_input モード: ボトムアップ入力 x_in = x * keep_mask とし、学習ターゲットはクリーンな x^t を用いる。
         - cfg.direct_w_top=True のとき、W^{top} は直接予測誤差勾配 (-e^{(k)} z_bar_bar^T) のみで更新。
-        - cfg.direct_w_top=False のとき、w_top.1 の自層側間接勾配 et_top_self[1] にも
-          delta ステップ前参照のリングバッファを適用し、先読み予測 (delta > 1) の時刻を厳密に整合させる。
         - 更新間隔は cfg.update_interval_steps に従う (None ならバッチ末尾で1回更新)。
         """
         cfg = self.cfg
@@ -712,18 +848,28 @@ class HPEPropNetwork(nn.Module):
         delta = cfg.pred_horizon_steps  # >= 1
         train_w_bottom = train and (not cfg.freeze_w_bottom)
         use_indirect_w_top = train and (not cfg.direct_w_top)
+        apply_causal_mask = train and cfg.use_causal_mask
 
         # 入力スケーリング (非破壊的に適用)
         if cfg.input_scale != 1.0:
             features = features * cfg.input_scale
 
+        batch_size, num_frames, n_in = features.shape
         x_seq = features.repeat_interleave(repeat_steps, dim=1)
-        batch_size, seq_len, _ = x_seq.shape
+        seq_len = x_seq.shape[1]
 
         if mask is not None:
             m_seq = mask.repeat_interleave(repeat_steps, dim=1)
         else:
             m_seq = torch.ones((batch_size, seq_len), device=x_seq.device, dtype=x_seq.dtype)
+
+        if apply_causal_mask:
+            keep_frame = self._sample_causal_keep_mask(
+                batch_size, num_frames, n_in, mask, x_seq.device, x_seq.dtype
+            )
+            keep_seq: Optional[torch.Tensor] = keep_frame.repeat_interleave(repeat_steps, dim=1)
+        else:
+            keep_seq = None
 
         valid_steps_per_sample = m_seq.sum(dim=1, keepdim=True).clamp(min=1.0)
         valid_steps = m_seq.sum().clamp(min=1.0).item()
@@ -845,19 +991,33 @@ class HPEPropNetwork(nn.Module):
             z_l1_delayed_prev = z_bar_bar_l1_hist[(t - delta - 1) % z_hist_len] if t >= (delta + 1) else zeros_l1
 
             # 2. 各層のトップダウン予測誤差 e^{(k), t} (k = 0..L-1)
-            #    - k == 0: 入力層に対する delta ステップ先読み予測
+            #    - k == 0: クリーン x^t に対する予測誤差 e_curr[0] (学習ターゲット用) と、
+            #              ボトムアップ駆動用の e_in_0 (マスク適用時は感覚遮断/0置換) を分離
             #    - k >= 1: 同時刻 t の階層的予測符号化 (z_bar_bar^{(k), t} - W^{top, (k)} z_bar_bar^{(k+1), t})
             e_curr: List[torch.Tensor] = []
+            e_drive: List[torch.Tensor] = []
             for k in range(L):
                 if k == 0:
-                    target_k = x_t
-                    pred_k = torch.matmul(z_l1_delayed, self.w_top[0].t())
+                    pred_0 = torch.matmul(z_l1_delayed, self.w_top[0].t())
+                    e_loss_0 = (x_t - pred_0) * m_t
+                    if keep_seq is not None:
+                        keep_t = keep_seq[:, t, :]
+                        if cfg.mask_mode == "precision":
+                            e_in_0 = e_loss_0 * keep_t
+                        else:
+                            e_in_0 = (x_t * keep_t - pred_0) * m_t
+                    else:
+                        e_in_0 = e_loss_0
+                    e_curr.append(e_loss_0)
+                    e_drive.append(e_in_0)
+                    total_loss_e[0] += 0.5 * e_loss_0.pow(2).sum().item()
                 else:
                     target_k = z_bar_bar_curr[k - 1]
                     pred_k = torch.matmul(z_bar_bar_curr[k], self.w_top[k].t())
-                e_k = (target_k - pred_k) * m_t
-                e_curr.append(e_k)
-                total_loss_e[k] += 0.5 * e_k.pow(2).sum().item()
+                    e_k = (target_k - pred_k) * m_t
+                    e_curr.append(e_k)
+                    e_drive.append(e_k)
+                    total_loss_e[k] += 0.5 * e_k.pow(2).sum().item()
 
             # 3. 適格性トレースの更新 & ウィンドウ内オンライン勾配蓄積
             if train:
@@ -1003,15 +1163,16 @@ class HPEPropNetwork(nn.Module):
                     )
 
             # 4 & 5. 入力電流の計算と次時刻 t+1 への膜電位・不応期・適応閾値の更新
+            #        ボトムアップ駆動には e_drive[k] を用いる (k=0 はマスク適用済み誤差)
             for k in range(L):
                 I_rec_k = torch.matmul(z_bar_bar_curr[k], w_rec_eff[k].t())
-                I_bottom_k = torch.matmul(e_curr[k], self.w_bottom[k].t())
+                I_bottom_k = torch.matmul(e_drive[k], self.w_bottom[k].t())
                 e_self_k = e_curr[k + 1] if k < L - 1 else None
                 self.layers[k].update_membrane_and_adaptation(
                     e_self=e_self_k, I_bottom=I_bottom_k, I_rec=I_rec_k
                 )
 
-            self.e_prev = e_curr
+            self.e_prev = e_drive
 
             # 6. 指定間隔ごと (または最終ステップ) に発火率正則化の計算 & パラメータ更新
             is_update_step = (
