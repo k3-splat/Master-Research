@@ -11,6 +11,18 @@ Variable names follow the mathematical notation in draft_MasterResearch.tex:
   - Double-filtered eligibility trace: q_e, e_bar_bar
   - Weights: w_rec (W^rec), w_bottom (W^bottom), w_top (W^top), B_{k} (B)
 
+Prediction timing convention:
+  - Layer 1 (k=0): causal future prediction with horizon delta = pred_horizon_steps
+      e^{(0), t} = x^t - W^{top, (0)} z_bar_bar^{(1), t - delta}
+  - Higher layers (k>=1): same-timestep hierarchical predictive coding (no extra 1-step shift)
+      e^{(k), t} = z_bar_bar^{(k), t} - W^{top, (k)} z_bar_bar^{(k+1), t}
+
+Causal Masked Predictive Coding (optional, active only when train=True):
+  - Time & frequency masking applied to sensory input during Stage-1 training,
+    while the prediction target remains the clean unmasked x^t (phonemic restoration).
+  - Can be configured via HPEPropConfig fields or environment variables:
+      HP_MASK_TIME_PROB, HP_MASK_TIME_LEN, HP_MASK_FREQ_PROB, HP_MASK_FREQ_WIDTH, HP_MASK_MODE
+
 Contains:
   - HPEPropConfig
   - EligibilityTrace2D
@@ -21,6 +33,7 @@ Contains:
 from __future__ import annotations
 
 import math
+import os
 from dataclasses import asdict, dataclass, field, fields
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
@@ -74,6 +87,13 @@ class HPEPropConfig:
     w_top_init_scale: float = 1.0           # w_top の初期化スケール (0.0 でゼロ初期化し初期ランダム予測ノイズを防止)
     direct_w_top: bool = False              # True: w_top を直接予測誤差勾配 (-e^{(k)} z_bar_bar^T) のみで更新
 
+    # 因果的 Masked Predictive Coding (Stage-1 学習時のみ有効; None の場合は環境変数を参照し未設定なら無効)
+    mask_time_prob: Optional[float] = None  # 時間マスク目標割合 (例: 0.20 = 約20%のフレームをマスク)
+    mask_time_len: Optional[int] = None     # 時間マスクの最大連続フレーム長 (例: 4 = 2..4フレーム連続マスク)
+    mask_freq_prob: Optional[float] = None  # 周波数マスク適用確率/発話 (例: 0.50 = 50%の発話に帯域マスク)
+    mask_freq_width: Optional[int] = None   # 周波数マスク最大帯域幅 (基本帯域数; FBANK41ch中 例: 8)
+    mask_mode: Optional[str] = None         # "precision" (精度重み0で誤差遮断) または "zero_input" (入力0置換)
+
     # 時間・同一入力・不応期・更新間隔・先読み予測設定 [ms / frames]
     dt: float = 1.0
     frame_repeat_ms: float = 5.0            # E-prop にならい 5ms 同一入力を継続
@@ -94,8 +114,13 @@ class HPEPropConfig:
     gamma_d: float = 0.3
 
     # シナプス平滑化用 因果的ダブル指数フィルタ時定数 [ms]
+    # tau_r_min/max, tau_d_min/max が未指定 (None) の場合は全層 tau_r, tau_d で均一設定
     tau_r: float = 2.0
     tau_d: float = 5.0
+    tau_r_min: Optional[float] = None
+    tau_r_max: Optional[float] = None
+    tau_d_min: Optional[float] = None
+    tau_d_max: Optional[float] = None
 
     # 発火率正則化 (E-prop Supplementary Note 2)
     c_reg: float = 20.0                     # 正則化強度係数 (0.0 で無効化)
@@ -139,6 +164,77 @@ class HPEPropConfig:
         if self.w_top_init_scale < 0.0:
             raise ValueError(f"w_top_init_scale must be >= 0.0, got {self.w_top_init_scale}.")
 
+        # 因果的 Masked Predictive Coding パラメータ解決 (未指定時は環境変数→デフォルト0.0)
+        if self.mask_time_prob is None:
+            self.mask_time_prob = float(os.environ.get("HP_MASK_TIME_PROB", "0.0"))
+        else:
+            self.mask_time_prob = float(self.mask_time_prob)
+
+        if self.mask_time_len is None:
+            self.mask_time_len = int(os.environ.get("HP_MASK_TIME_LEN", "4"))
+        else:
+            self.mask_time_len = int(self.mask_time_len)
+
+        if self.mask_freq_prob is None:
+            self.mask_freq_prob = float(os.environ.get("HP_MASK_FREQ_PROB", "0.0"))
+        else:
+            self.mask_freq_prob = float(self.mask_freq_prob)
+
+        if self.mask_freq_width is None:
+            self.mask_freq_width = int(os.environ.get("HP_MASK_FREQ_WIDTH", "8"))
+        else:
+            self.mask_freq_width = int(self.mask_freq_width)
+
+        if self.mask_mode is None:
+            self.mask_mode = os.environ.get("HP_MASK_MODE", "precision")
+        else:
+            self.mask_mode = str(self.mask_mode)
+
+        if not (0.0 <= self.mask_time_prob < 1.0):
+            raise ValueError(f"mask_time_prob must be in [0.0, 1.0), got {self.mask_time_prob}.")
+        if self.mask_time_len < 1:
+            raise ValueError(f"mask_time_len must be >= 1, got {self.mask_time_len}.")
+        if not (0.0 <= self.mask_freq_prob <= 1.0):
+            raise ValueError(f"mask_freq_prob must be in [0.0, 1.0], got {self.mask_freq_prob}.")
+        if self.mask_freq_width < 0:
+            raise ValueError(f"mask_freq_width must be >= 0, got {self.mask_freq_width}.")
+        if self.mask_mode not in ("precision", "zero_input"):
+            raise ValueError(f"Unsupported mask_mode: {self.mask_mode}. Choose 'precision' or 'zero_input'.")
+
+        # シナプス時定数 tau_r, tau_d の層別設定解決 (後方互換維持)
+        if self.tau_r_min is None and self.tau_r_max is None:
+            self.tau_r_min = float(self.tau_r)
+            self.tau_r_max = float(self.tau_r)
+        elif self.tau_r_min is None:
+            self.tau_r_min = float(self.tau_r)
+            self.tau_r_max = float(self.tau_r_max)
+        elif self.tau_r_max is None:
+            self.tau_r_min = float(self.tau_r_min)
+            self.tau_r_max = float(self.tau_r_min)
+        else:
+            self.tau_r_min = float(self.tau_r_min)
+            self.tau_r_max = float(self.tau_r_max)
+        self.tau_r = float(self.tau_r_min)
+
+        if self.tau_d_min is None and self.tau_d_max is None:
+            self.tau_d_min = float(self.tau_d)
+            self.tau_d_max = float(self.tau_d)
+        elif self.tau_d_min is None:
+            self.tau_d_min = float(self.tau_d)
+            self.tau_d_max = float(self.tau_d_max)
+        elif self.tau_d_max is None:
+            self.tau_d_min = float(self.tau_d_min)
+            self.tau_d_max = float(self.tau_d_min)
+        else:
+            self.tau_d_min = float(self.tau_d_min)
+            self.tau_d_max = float(self.tau_d_max)
+        self.tau_d = float(self.tau_d_min)
+
+        if self.tau_r_min <= 0.0 or self.tau_r_max <= 0.0:
+            raise ValueError(f"tau_r_min/max must be > 0, got ({self.tau_r_min}, {self.tau_r_max}).")
+        if self.tau_d_min <= 0.0 or self.tau_d_max <= 0.0:
+            raise ValueError(f"tau_d_min/max must be > 0, got ({self.tau_d_min}, {self.tau_d_max}).")
+
         if self.layer_sizes is not None:
             self.layer_sizes = tuple(int(x) for x in self.layer_sizes)
             if len(self.layer_sizes) != self.n_layers:
@@ -158,6 +254,8 @@ class HPEPropConfig:
         d["dtype"] = str(self.dtype)
         d["tau_mems"] = list(self.tau_mems)
         d["tau_alifs"] = list(self.tau_alifs)
+        d["tau_rs"] = list(self.tau_rs)
+        d["tau_ds"] = list(self.tau_ds)
         d["alif_ratios"] = list(self.alif_ratios)
         d["pred_horizon_steps"] = self.pred_horizon_steps
         return d
@@ -174,6 +272,18 @@ class HPEPropConfig:
         if device is not None:
             filtered["device"] = device
         return cls(**filtered)
+
+    @property
+    def use_causal_mask(self) -> bool:
+        return (
+            (self.mask_time_prob is not None and self.mask_time_prob > 0.0)
+            or (
+                self.mask_freq_prob is not None
+                and self.mask_freq_prob > 0.0
+                and self.mask_freq_width is not None
+                and self.mask_freq_width > 0
+            )
+        )
 
     @property
     def frame_repeat_steps(self) -> int:
@@ -212,6 +322,16 @@ class HPEPropConfig:
         return _geomspace(self.tau_alif_min, self.tau_alif_max, self.n_layers)
 
     @property
+    def tau_rs(self) -> Tuple[float, ...]:
+        assert self.tau_r_min is not None and self.tau_r_max is not None
+        return _geomspace(self.tau_r_min, self.tau_r_max, self.n_layers)
+
+    @property
+    def tau_ds(self) -> Tuple[float, ...]:
+        assert self.tau_d_min is not None and self.tau_d_max is not None
+        return _geomspace(self.tau_d_min, self.tau_d_max, self.n_layers)
+
+    @property
     def alif_ratios(self) -> Tuple[float, ...]:
         return _linspace(self.alif_ratio_min, self.alif_ratio_max, self.n_layers)
 
@@ -224,16 +344,28 @@ class HPEPropConfig:
         return tuple(math.exp(-self.dt / tau) for tau in self.tau_alifs)
 
     @property
+    def decay_rs(self) -> Tuple[float, ...]:
+        return tuple(math.exp(-self.dt / tau) for tau in self.tau_rs)
+
+    @property
+    def decay_ds(self) -> Tuple[float, ...]:
+        return tuple(math.exp(-self.dt / tau) for tau in self.tau_ds)
+
+    @property
+    def syn_scales(self) -> Tuple[float, ...]:
+        return tuple(1.0 / (tr * td) for tr, td in zip(self.tau_rs, self.tau_ds))
+
+    @property
     def decay_r(self) -> float:
-        return math.exp(-self.dt / self.tau_r)
+        return self.decay_rs[0]
 
     @property
     def decay_d(self) -> float:
-        return math.exp(-self.dt / self.tau_d)
+        return self.decay_ds[0]
 
     @property
     def syn_scale(self) -> float:
-        return 1.0 / (self.tau_r * self.tau_d)
+        return self.syn_scales[0]
 
 
 class EligibilityTrace2D:
@@ -250,6 +382,9 @@ class EligibilityTrace2D:
         n_post: int,
         n_pre: int,
         cfg: HPEPropConfig,
+        decay_r: float,
+        decay_d: float,
+        syn_scale: float,
     ) -> None:
         shape = (batch_size, n_post, n_pre)
         dev, dt = cfg.device, cfg.dtype
@@ -257,12 +392,11 @@ class EligibilityTrace2D:
         self.epsilon_a = torch.zeros(shape, device=dev, dtype=dt)
         self.q_e = torch.zeros(shape, device=dev, dtype=dt)
         self.e_bar_bar = torch.zeros(shape, device=dev, dtype=dt)
-        self.e_bar_bar_prev = torch.zeros(shape, device=dev, dtype=dt)
         self.e_sum = torch.zeros(shape, device=dev, dtype=dt)
 
-        self.decay_r = cfg.decay_r
-        self.decay_d = cfg.decay_d
-        self.syn_scale = cfg.syn_scale
+        self.decay_r = decay_r
+        self.decay_d = decay_d
+        self.syn_scale = syn_scale
 
     @torch.no_grad()
     def update(
@@ -278,8 +412,6 @@ class EligibilityTrace2D:
         mask_t: Optional[torch.Tensor] = None,  # (B, 1)
     ) -> torch.Tensor:
         """TeX 仕様に基づく適格性ベクトル・適格性トレース・二重指数フィルタの更新"""
-        self.e_bar_bar_prev.copy_(self.e_bar_bar)
-
         beta_u = beta.unsqueeze(-1)
         psi_p = psi_prev.unsqueeze(-1)
         psi_c = psi_curr.unsqueeze(-1)
@@ -322,6 +454,9 @@ class HPEPropLayer:
         rho: float,
         beta_val: float,
         I_bias: float,
+        decay_r: float,
+        decay_d: float,
+        syn_scale: float,
         cfg: HPEPropConfig,
     ) -> None:
         self.n = n_neurons
@@ -331,9 +466,9 @@ class HPEPropLayer:
         self.v_th = cfg.v_th
         self.gamma_d = cfg.gamma_d
         self.refractory_steps = cfg.refractory_steps
-        self.decay_r = cfg.decay_r
-        self.decay_d = cfg.decay_d
-        self.syn_scale = cfg.syn_scale
+        self.decay_r = decay_r
+        self.decay_d = decay_d
+        self.syn_scale = syn_scale
         self.device = cfg.device
         self.dtype = cfg.dtype
 
@@ -351,7 +486,6 @@ class HPEPropLayer:
         self.q: torch.Tensor
         self.z_bar_bar: torch.Tensor
         self.z_bar_bar_prev: torch.Tensor
-        self.z_bar_bar_prev2: torch.Tensor
         self.ref_count: torch.Tensor
 
         self.psi_prev: torch.Tensor
@@ -370,7 +504,6 @@ class HPEPropLayer:
         self.q = torch.zeros(shape, device=dev, dtype=dt)
         self.z_bar_bar = torch.zeros(shape, device=dev, dtype=dt)
         self.z_bar_bar_prev = torch.zeros(shape, device=dev, dtype=dt)
-        self.z_bar_bar_prev2 = torch.zeros(shape, device=dev, dtype=dt)
         self.ref_count = torch.zeros(shape, device=dev, dtype=torch.int32)
 
         self.psi_prev = torch.zeros(shape, device=dev, dtype=dt)
@@ -383,7 +516,6 @@ class HPEPropLayer:
         self.psi_prev.copy_(self.psi)
         self.b_prev.copy_(self.b)
         self.z_prev.copy_(self.z)
-        self.z_bar_bar_prev2.copy_(self.z_bar_bar_prev)
         self.z_bar_bar_prev.copy_(self.z_bar_bar)
 
         self.b = self.v_th + self.beta * self.a
@@ -451,6 +583,9 @@ class HPEPropNetwork(nn.Module):
         alphas = cfg.alphas
         rhos = cfg.rhos
         alif_ratios = cfg.alif_ratios
+        decay_rs = cfg.decay_rs
+        decay_ds = cfg.decay_ds
+        syn_scales = cfg.syn_scales
 
         self.layers: List[HPEPropLayer] = [
             HPEPropLayer(
@@ -460,6 +595,9 @@ class HPEPropNetwork(nn.Module):
                 rho=rhos[k],
                 beta_val=cfg.beta_val,
                 I_bias=cfg.i_bias,
+                decay_r=decay_rs[k],
+                decay_d=decay_ds[k],
+                syn_scale=syn_scales[k],
                 cfg=cfg,
             )
             for k in range(self.n_layers)
@@ -516,6 +654,13 @@ class HPEPropNetwork(nn.Module):
         self.et_top_upper: List[Optional[EligibilityTrace2D]] = []
         self.e_prev: List[torch.Tensor] = []
 
+        if cfg.use_causal_mask:
+            print(
+                f"[Causal Mask Enabled] mode={cfg.mask_mode} | "
+                f"time_prob={cfg.mask_time_prob:.2f} (max_len={cfg.mask_time_len}f) | "
+                f"freq_prob={cfg.mask_freq_prob:.2f} (max_width={cfg.mask_freq_width}ch)"
+            )
+
     def load_state_dict(
         self,
         state_dict: Mapping[str, Any],
@@ -559,6 +704,70 @@ class HPEPropNetwork(nn.Module):
         return w
 
     @torch.no_grad()
+    def _sample_causal_keep_mask(
+        self,
+        batch_size: int,
+        num_frames: int,
+        n_in: int,
+        frame_mask: Optional[torch.Tensor],
+        device: torch.device,
+        dtype: torch.dtype,
+    ) -> torch.Tensor:
+        """
+        フレーム単位の因果的感覚マスク (keep_mask: 1.0=可視, 0.0=マスク) を生成する。
+        - 時間マスク: 各発話の有効フレームに対して、連続 2..mask_time_len フレームの欠損スパンを配置
+        - 周波数マスク: 静的+delta+delta-delta (n_in//3 単位) で同一周波数帯域を揃えてマスク
+        """
+        cfg = self.cfg
+        keep = torch.ones((batch_size, num_frames, n_in), device=device, dtype=dtype)
+
+        time_prob = cfg.mask_time_prob or 0.0
+        time_max_len = cfg.mask_time_len or 4
+        freq_prob = cfg.mask_freq_prob or 0.0
+        freq_max_width = cfg.mask_freq_width or 0
+
+        if frame_mask is not None:
+            valid_lens = frame_mask.sum(dim=1).to(torch.int64).tolist()
+        else:
+            valid_lens = [num_frames] * batch_size
+
+        # 1. 時間スパンマスク (発話ごとにランダム配置)
+        if time_prob > 0.0 and num_frames > 1:
+            min_len = min(2, time_max_len)
+            avg_len = 0.5 * (min_len + time_max_len)
+            for b in range(batch_size):
+                T_valid = int(valid_lens[b])
+                if T_valid <= 2:
+                    continue
+                n_spans = max(1, int(round((T_valid * time_prob) / max(1.0, avg_len))))
+                for _ in range(n_spans):
+                    span_len = int(torch.randint(min_len, time_max_len + 1, (1,)).item())
+                    span_len = min(span_len, T_valid - 1)
+                    # 先頭フレーム(t=0)は初期駆動のため残し、1..T_valid-span_len から開始
+                    max_start = max(1, T_valid - span_len)
+                    start = int(torch.randint(1, max_start + 1, (1,)).item())
+                    keep[b, start : start + span_len, :] = 0.0
+
+        # 2. 周波数帯域マスク (static / delta / delta-delta を同一周波数帯で連動マスク)
+        if freq_prob > 0.0 and freq_max_width > 0:
+            has_triplets = (n_in % 3 == 0)
+            n_base = (n_in // 3) if has_triplets else n_in
+            max_w = min(freq_max_width, n_base - 1)
+            if max_w >= 1:
+                for b in range(batch_size):
+                    if float(torch.rand(1).item()) < freq_prob:
+                        w = int(torch.randint(1, max_w + 1, (1,)).item())
+                        f0 = int(torch.randint(0, n_base - w + 1, (1,)).item())
+                        if has_triplets:
+                            keep[b, :, f0 : f0 + w] = 0.0
+                            keep[b, :, n_base + f0 : n_base + f0 + w] = 0.0
+                            keep[b, :, 2 * n_base + f0 : 2 * n_base + f0 + w] = 0.0
+                        else:
+                            keep[b, :, f0 : f0 + w] = 0.0
+
+        return keep
+
+    @torch.no_grad()
     def reset_state(self, batch_size: int, allocate_traces: bool = True) -> None:
         cfg = self.cfg
         for layer in self.layers:
@@ -572,20 +781,37 @@ class HPEPropNetwork(nn.Module):
 
         alloc_bot = allocate_traces and (not cfg.freeze_w_bottom)
         alloc_indirect_top = allocate_traces and (not cfg.direct_w_top)
+        decay_rs = cfg.decay_rs
+        decay_ds = cfg.decay_ds
+        syn_scales = cfg.syn_scales
 
         for k in range(self.n_layers):
             n_lower = self.dims[k]
             n_curr = self.dims[k + 1]
             if allocate_traces:
-                self.et_rec.append(EligibilityTrace2D(batch_size, n_curr, n_curr, cfg))
+                self.et_rec.append(
+                    EligibilityTrace2D(
+                        batch_size, n_curr, n_curr, cfg,
+                        decay_r=decay_rs[k], decay_d=decay_ds[k], syn_scale=syn_scales[k],
+                    )
+                )
             self.et_bottom.append(
-                EligibilityTrace2D(batch_size, n_curr, n_lower, cfg) if alloc_bot else None
+                EligibilityTrace2D(
+                    batch_size, n_curr, n_lower, cfg,
+                    decay_r=decay_rs[k], decay_d=decay_ds[k], syn_scale=syn_scales[k],
+                ) if alloc_bot else None
             )
             self.et_top_self.append(
-                EligibilityTrace2D(batch_size, n_lower, n_curr, cfg) if (alloc_indirect_top and k >= 1) else None
+                EligibilityTrace2D(
+                    batch_size, n_lower, n_curr, cfg,
+                    decay_r=decay_rs[k - 1], decay_d=decay_ds[k - 1], syn_scale=syn_scales[k - 1],
+                ) if (alloc_indirect_top and k >= 1) else None
             )
             self.et_top_upper.append(
-                EligibilityTrace2D(batch_size, n_curr, n_curr, cfg) if alloc_indirect_top else None
+                EligibilityTrace2D(
+                    batch_size, n_curr, n_curr, cfg,
+                    decay_r=decay_rs[k], decay_d=decay_ds[k], syn_scale=syn_scales[k],
+                ) if alloc_indirect_top else None
             )
             self.e_prev.append(torch.zeros(batch_size, n_lower, device=cfg.device, dtype=cfg.dtype))
 
@@ -604,11 +830,15 @@ class HPEPropNetwork(nn.Module):
             mask:     (batch_size, num_frames)  [1.0: 有効, 0.0: パディング]
         を受け取り、cfg.input_scale を適用した上で各フレームを frame_repeat_steps 連続提示し、
         順伝播・オンライン学習を実行する。
-        - 第1層の予測誤差は e^{(0), t} = x^t - W^{top, (0)} z_bar_bar^{(1), t - delta}
+        - 第1層 (k=0) の予測誤差: e^{(0), t} = x^t - W^{top, (0)} z_bar_bar^{(1), t - delta}
           (delta = cfg.pred_horizon_steps; pred_horizon_frames=0 で従来の delta=1 と同一)
+        - 第2層以降 (k>=1) の予測誤差: e^{(k), t} = z_bar_bar^{(k), t} - W^{top, (k)} z_bar_bar^{(k+1), t}
+          (同時刻 t の階層的予測符号化。学習シグナルも現在時刻 t のトレースへ直接適用)
+        - 因果的 Masked Predictive Coding (train=True かつ cfg.use_causal_mask=True のとき):
+          * precision モード: マスクされた感覚入力チャネルのボトムアップ誤差を0遮断し (e_in = e_loss * keep_mask)、
+            内部再帰・トップダウン動態で補完しつつ、クリーンな x^t に対する予測誤差 e_loss で学習する。
+          * zero_input モード: ボトムアップ入力 x_in = x * keep_mask とし、学習ターゲットはクリーンな x^t を用いる。
         - cfg.direct_w_top=True のとき、W^{top} は直接予測誤差勾配 (-e^{(k)} z_bar_bar^T) のみで更新。
-        - cfg.direct_w_top=False のとき、w_top.1 の自層側間接勾配 et_top_self[1] にも
-          delta ステップ前参照のリングバッファを適用し、先読み予測 (delta > 1) の時刻を厳密に整合させる。
         - 更新間隔は cfg.update_interval_steps に従う (None ならバッチ末尾で1回更新)。
         """
         cfg = self.cfg
@@ -618,18 +848,28 @@ class HPEPropNetwork(nn.Module):
         delta = cfg.pred_horizon_steps  # >= 1
         train_w_bottom = train and (not cfg.freeze_w_bottom)
         use_indirect_w_top = train and (not cfg.direct_w_top)
+        apply_causal_mask = train and cfg.use_causal_mask
 
         # 入力スケーリング (非破壊的に適用)
         if cfg.input_scale != 1.0:
             features = features * cfg.input_scale
 
+        batch_size, num_frames, n_in = features.shape
         x_seq = features.repeat_interleave(repeat_steps, dim=1)
-        batch_size, seq_len, _ = x_seq.shape
+        seq_len = x_seq.shape[1]
 
         if mask is not None:
             m_seq = mask.repeat_interleave(repeat_steps, dim=1)
         else:
             m_seq = torch.ones((batch_size, seq_len), device=x_seq.device, dtype=x_seq.dtype)
+
+        if apply_causal_mask:
+            keep_frame = self._sample_causal_keep_mask(
+                batch_size, num_frames, n_in, mask, x_seq.device, x_seq.dtype
+            )
+            keep_seq: Optional[torch.Tensor] = keep_frame.repeat_interleave(repeat_steps, dim=1)
+        else:
+            keep_seq = None
 
         valid_steps_per_sample = m_seq.sum(dim=1, keepdim=True).clamp(min=1.0)
         valid_steps = m_seq.sum().clamp(min=1.0).item()
@@ -751,17 +991,33 @@ class HPEPropNetwork(nn.Module):
             z_l1_delayed_prev = z_bar_bar_l1_hist[(t - delta - 1) % z_hist_len] if t >= (delta + 1) else zeros_l1
 
             # 2. 各層のトップダウン予測誤差 e^{(k), t} (k = 0..L-1)
+            #    - k == 0: クリーン x^t に対する予測誤差 e_curr[0] (学習ターゲット用) と、
+            #              ボトムアップ駆動用の e_in_0 (マスク適用時は感覚遮断/0置換) を分離
+            #    - k >= 1: 同時刻 t の階層的予測符号化 (z_bar_bar^{(k), t} - W^{top, (k)} z_bar_bar^{(k+1), t})
             e_curr: List[torch.Tensor] = []
+            e_drive: List[torch.Tensor] = []
             for k in range(L):
                 if k == 0:
-                    target_k = x_t
-                    pred_k = torch.matmul(z_l1_delayed, self.w_top[0].t())
+                    pred_0 = torch.matmul(z_l1_delayed, self.w_top[0].t())
+                    e_loss_0 = (x_t - pred_0) * m_t
+                    if keep_seq is not None:
+                        keep_t = keep_seq[:, t, :]
+                        if cfg.mask_mode == "precision":
+                            e_in_0 = e_loss_0 * keep_t
+                        else:
+                            e_in_0 = (x_t * keep_t - pred_0) * m_t
+                    else:
+                        e_in_0 = e_loss_0
+                    e_curr.append(e_loss_0)
+                    e_drive.append(e_in_0)
+                    total_loss_e[0] += 0.5 * e_loss_0.pow(2).sum().item()
                 else:
                     target_k = z_bar_bar_curr[k - 1]
-                    pred_k = torch.matmul(self.layers[k].z_bar_bar_prev, self.w_top[k].t())
-                e_k = (target_k - pred_k) * m_t
-                e_curr.append(e_k)
-                total_loss_e[k] += 0.5 * e_k.pow(2).sum().item()
+                    pred_k = torch.matmul(z_bar_bar_curr[k], self.w_top[k].t())
+                    e_k = (target_k - pred_k) * m_t
+                    e_curr.append(e_k)
+                    e_drive.append(e_k)
+                    total_loss_e[k] += 0.5 * e_k.pow(2).sum().item()
 
             # 3. 適格性トレースの更新 & ウィンドウ内オンライン勾配蓄積
             if train:
@@ -783,7 +1039,9 @@ class HPEPropNetwork(nn.Module):
                     if use_indirect_w_top:
                         et_top_up_k = self.et_top_upper[k]
                         assert et_top_up_k is not None
-                        top_upper_pre = z_l1_delayed_prev if k == 0 else layer_k.z_bar_bar_prev2
+                        # k==0: d e^{(0), t-1} / d W^{top, (0)} = -z_bar_bar^{(1), t - delta - 1}
+                        # k>=1: d e^{(k), t-1} / d W^{top, (k)} = -z_bar_bar^{(k+1), t - 1}
+                        top_upper_pre = z_l1_delayed_prev if k == 0 else layer_k.z_bar_bar_prev
                         et_top_up_k.update(
                             layer_k.alpha, layer_k.rho, layer_k.beta,
                             layer_k.psi_prev, layer_k.psi, layer_k.b_prev, layer_k.z_prev,
@@ -796,7 +1054,7 @@ class HPEPropNetwork(nn.Module):
                             et_self_k.update(
                                 layer_lower.alpha, layer_lower.rho, layer_lower.beta,
                                 layer_lower.psi_prev, layer_lower.psi, layer_lower.b_prev, layer_lower.z_prev,
-                                layer_k.z_bar_bar_prev2, mask_t=m_t,
+                                layer_k.z_bar_bar_prev, mask_t=m_t,
                             )
 
                 assert et_rec0_hist is not None
@@ -857,33 +1115,33 @@ class HPEPropNetwork(nn.Module):
                                 torch.einsum("bi,bij->ij", L_fb_0, et_top_self1_hist[idx_d])
                             )
 
-                # --- 第2層以降 (k >= 1) の学習シグナル適用 (従来通り 1 ステップ先予測) ---
-                if t > 0 and L > 1:
-                    L_prev: List[Optional[torch.Tensor]] = [None] * L
+                # --- 第2層以降 (k >= 1) の学習シグナル適用 (同時刻 t で完結) ---
+                if L > 1:
+                    L_curr: List[Optional[torch.Tensor]] = [None] * L
                     for k in range(1, L):
                         fb = torch.matmul(e_curr[k], self.get_B(k).t())
                         if k < L - 1:
-                            L_prev[k] = self.e_prev[k + 1] - fb
+                            L_curr[k] = e_curr[k + 1] - fb
                         else:
-                            L_prev[k] = -fb
+                            L_curr[k] = -fb
 
                     for k in range(1, L):
-                        L_k = L_prev[k]
+                        L_k = L_curr[k]
                         assert L_k is not None
                         grad_acc[f"w_rec.{k}"].add_(
-                            torch.einsum("bi,bij->ij", L_k, self.et_rec[k].e_bar_bar_prev)
+                            torch.einsum("bi,bij->ij", L_k, self.et_rec[k].e_bar_bar)
                         )
                         if train_w_bottom:
                             et_bot_k = self.et_bottom[k]
                             assert et_bot_k is not None
                             grad_acc[f"w_bottom.{k}"].add_(
-                                torch.einsum("bi,bij->ij", L_k, et_bot_k.e_bar_bar_prev)
+                                torch.einsum("bi,bij->ij", L_k, et_bot_k.e_bar_bar)
                             )
                         if use_indirect_w_top:
                             et_top_up_k = self.et_top_upper[k]
                             assert et_top_up_k is not None
                             weighted_top_upper = torch.einsum(
-                                "bm,bmj->mj", L_k, et_top_up_k.e_bar_bar_prev
+                                "bm,bmj->mj", L_k, et_top_up_k.e_bar_bar
                             )
                             grad_acc[f"w_top.{k}"].sub_(torch.matmul(self.w_bottom[k].t(), weighted_top_upper))
 
@@ -891,29 +1149,30 @@ class HPEPropNetwork(nn.Module):
                             if k >= 2:
                                 et_self_k = self.et_top_self[k]
                                 assert et_self_k is not None
-                                L_lower = L_prev[k - 1]
+                                L_lower = L_curr[k - 1]
                                 assert L_lower is not None
                                 grad_acc[f"w_top.{k}"].add_(
-                                    torch.einsum("bi,bij->ij", L_lower, et_self_k.e_bar_bar_prev)
+                                    torch.einsum("bi,bij->ij", L_lower, et_self_k.e_bar_bar)
                                 )
 
                 # --- w_top の直接勾配項 (-e^{(k), t} z_bar_bar^T) ---
                 grad_acc["w_top.0"].sub_(torch.einsum("bi,bj->ij", e_curr[0], z_l1_delayed))
                 for k in range(1, L):
                     grad_acc[f"w_top.{k}"].sub_(
-                        torch.einsum("bi,bj->ij", e_curr[k], self.layers[k].z_bar_bar_prev)
+                        torch.einsum("bi,bj->ij", e_curr[k], z_bar_bar_curr[k])
                     )
 
             # 4 & 5. 入力電流の計算と次時刻 t+1 への膜電位・不応期・適応閾値の更新
+            #        ボトムアップ駆動には e_drive[k] を用いる (k=0 はマスク適用済み誤差)
             for k in range(L):
                 I_rec_k = torch.matmul(z_bar_bar_curr[k], w_rec_eff[k].t())
-                I_bottom_k = torch.matmul(e_curr[k], self.w_bottom[k].t())
+                I_bottom_k = torch.matmul(e_drive[k], self.w_bottom[k].t())
                 e_self_k = e_curr[k + 1] if k < L - 1 else None
                 self.layers[k].update_membrane_and_adaptation(
                     e_self=e_self_k, I_bottom=I_bottom_k, I_rec=I_rec_k
                 )
 
-            self.e_prev = e_curr
+            self.e_prev = e_drive
 
             # 6. 指定間隔ごと (または最終ステップ) に発火率正則化の計算 & パラメータ更新
             is_update_step = (
