@@ -364,19 +364,19 @@ def apply_multiscale_ema_to_feature_list(
     """
     発話ごとのフレーム表現リスト [(T_i, D), ...] に対して、指定された複数時定数 decays の
     因果的 EMA をそれぞれ適用し、特徴次元方向へ連結した [(T_i, D * len(decays)), ...] を返す。
+    メモリ消費を抑えるため要素ごとに順次置き換える。
     """
     if not decays:
         return feats
-    smoothed: List[torch.Tensor] = []
-    for f in feats:
-        f_32 = f.to(torch.float32).unsqueeze(0)  # (1, T, D)
+    for i in range(len(feats)):
+        f_32 = feats[i].to(torch.float32).unsqueeze(0)  # (1, T, D)
         parts = [
             (f_32 if d <= 0.0 else apply_temporal_ema(f_32, decay=d)).squeeze(0)
             for d in decays
         ]
         f_cat = parts[0] if len(parts) == 1 else torch.cat(parts, dim=-1)
-        smoothed.append(f_cat.to(cache_dtype))
-    return smoothed
+        feats[i] = f_cat.to(cache_dtype)
+    return feats
 
 
 def apply_readout_spec_augment(
@@ -900,15 +900,27 @@ def main() -> None:
         te_feats = apply_multiscale_ema_to_feature_list(te_feats, ema_decays, cache_dtype)
         print(f"  [EMA finished in {time.time() - t_ema:.1f}s]")
 
-    # オプション: 抽出済み表現の train 基準 Z-score 標準化
+    # オプション: 抽出済み表現の train 基準 Z-score 標準化 (省メモリ・ストリーミング集計版)
     if args.standardize_rep:
-        print("[Standardizing extracted representations using train statistics]")
-        cat_tr = torch.cat([f.to(torch.float32) for f in tr_feats], dim=0)
-        rep_mean = cat_tr.mean(dim=0, keepdim=True)
-        rep_std = cat_tr.std(dim=0, keepdim=True).clamp(min=1e-6)
-        tr_feats = [((f.to(torch.float32) - rep_mean) / rep_std).to(cache_dtype) for f in tr_feats]
-        dv_feats = [((f.to(torch.float32) - rep_mean) / rep_std).to(cache_dtype) for f in dv_feats]
-        te_feats = [((f.to(torch.float32) - rep_mean) / rep_std).to(cache_dtype) for f in te_feats]
+        print("[Standardizing extracted representations using train statistics (streaming)]")
+        dim_std = int(tr_feats[0].size(1))
+        total_frames = 0
+        sum_x = torch.zeros((1, dim_std), dtype=torch.float64)
+        sum_x2 = torch.zeros((1, dim_std), dtype=torch.float64)
+        for f in tr_feats:
+            f64 = f.to(torch.float64)
+            total_frames += f64.size(0)
+            sum_x.add_(f64.sum(dim=0, keepdim=True))
+            sum_x2.add_(f64.pow(2).sum(dim=0, keepdim=True))
+        mean_64 = sum_x / max(1, total_frames)
+        var_64 = (sum_x2 / max(1, total_frames) - mean_64.pow(2)).clamp(min=1e-12)
+        rep_mean = mean_64.to(torch.float32)
+        rep_std = var_64.sqrt().to(torch.float32).clamp(min=1e-6)
+        for split_feats in (tr_feats, dv_feats, te_feats):
+            for i in range(len(split_feats)):
+                f32 = split_feats[i].to(torch.float32)
+                f32.sub_(rep_mean).div_(rep_std)
+                split_feats[i] = f32.to(cache_dtype)
 
     rep_dim = int(tr_feats[0].size(1))
     print(
