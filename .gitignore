@@ -20,3 +20,4 @@ Code/HP_E-prop/checkpoints/
 
 __pycache__/
 *.py[cod]
+/.venv
