@@ -1,0 +1,36 @@
+
+[Processing split: train (source: train)]
+  dr1: 38 speakers,  304 utterances
+  dr2: 76 speakers,  608 utterances
+  dr3: 76 speakers,  608 utterances
+  dr4: 68 speakers,  544 utterances
+  dr5: 70 speakers,  560 utterances
+  dr6: 35 speakers,  280 utterances
+  dr7: 77 speakers,  616 utterances
+  dr8: 22 speakers,  176 utterances
+  -> Total train utterances: 3696
+
+[Processing split: develop (source: test)]
+  dr1:  5 speakers,   40 utterances
+  dr2:  5 speakers,   40 utterances
+  dr3: 14 speakers,  112 utterances
+  dr4: 12 speakers,   96 utterances
+  dr5:  3 speakers,   24 utterances
+  dr6:  3 speakers,   24 utterances
+  dr7:  6 speakers,   48 utterances
+  dr8:  2 speakers,   16 utterances
+  -> Total develop utterances: 400
+
+[Processing split: test (source: test)]
+  dr1:  3 speakers,   24 utterances
+  dr2:  3 speakers,   24 utterances
+  dr3:  3 speakers,   24 utterances
+  dr4:  3 speakers,   24 utterances
+  dr5:  3 speakers,   24 utterances
+  dr6:  3 speakers,   24 utterances
+  dr7:  3 speakers,   24 utterances
+  dr8:  3 speakers,   24 utterances
+  -> Total test utterances: 192
+
+[Done] Preprocessed TIMIT saved to: /home/s6326521/Master-Research/Code/HP_E-prop/data/processed/timit_v1
+       Split counts: {'train': 3696, 'develop': 400, 'test': 192}

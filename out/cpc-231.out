@@ -1,0 +1,52 @@
+Job ID     : 231
+Node       : dnn01.katsurada-lab.internal
+Working dir: /home/s6326521/Master-Research
+=== [1/4] Stage-1 Training: 2L512 HCP E-prop (CPC hierarchical, horizons=2,4,6;4,8,12, tau=0.1, 5 epochs) ===
+Initializing 2-layer HCP E-prop on cuda | loss=cpc(target=hierarchical, horizons=((2, 4, 6), (4, 8, 12)), tau=0.1, neg_intra=16, guard=4, buf=64, cross_neg=True, static_only=False) | mode=symmetric(B=W_top^T) | w_bottom=trainable | w_top_init=0.1 | feature=fbank (dim=123, scale=1) | sizes=(512, 512) | rec_sparsity=0.9 | alif_ratios=[0.5, 0.8] | tau_mem=[10.0, 40.0] | tau_alif=[100.0, 300.0] | tau_r=[2.0, 2.0] | tau_d=[5.0, 5.0] | update=100ms | batch_size=16 | lr=0.0002, c_reg=10.0, f_target=30.0Hz | save_dir=Code/HP_E-prop/runs/hcp_eprop_2L512_cpc_hier_5ep_20261215_235032
+  Epoch 01 [0050/0231] (5.12s/b) | E0:0.9991 | E1:1.5892 | Acc(L1:73.3%, L2:54.0%) | Reg:0.47982 | FR[Hz](L1:47.3, L2:37.6)
+  Epoch 01 [0100/0231] (5.18s/b) | E0:0.8458 | E1:1.4026 | Acc(L1:76.3%, L2:58.8%) | Reg:0.44497 | FR[Hz](L1:44.1, L2:35.8)
+  Epoch 01 [0150/0231] (5.20s/b) | E0:0.7197 | E1:1.3011 | Acc(L1:80.6%, L2:62.8%) | Reg:0.37985 | FR[Hz](L1:41.8, L2:34.4)
+  Epoch 01 [0200/0231] (5.20s/b) | E0:0.7275 | E1:1.2844 | Acc(L1:78.8%, L2:62.0%) | Reg:0.47138 | FR[Hz](L1:41.1, L2:34.7)
+  Epoch 01 [0231/0231] (5.20s/b) | E0:0.6070 | E1:1.1964 | Acc(L1:82.9%, L2:64.5%) | Reg:0.36325 | FR[Hz](L1:40.0, L2:33.1)
+Epoch 01/05 (20.6 min) | Train E0:0.9074, E1:1.4568, Acc(L1:74.9%, L2:57.4%), Reg:0.46070, FR[Hz](L1:45.2, L2:36.4) | Dev E0:0.6601, E1:1.2421, Acc(L1:80.9%, L2:62.9%) [BEST]
+  Epoch 02 [0050/0231] (5.21s/b) | E0:0.5736 | E1:1.1154 | Acc(L1:83.8%, L2:67.1%) | Reg:0.36677 | FR[Hz](L1:39.1, L2:33.6)
+  Epoch 02 [0100/0231] (5.20s/b) | E0:0.5466 | E1:1.1199 | Acc(L1:85.1%, L2:66.6%) | Reg:0.34611 | FR[Hz](L1:38.2, L2:33.2)
+  Epoch 02 [0150/0231] (5.21s/b) | E0:0.5552 | E1:1.1433 | Acc(L1:84.6%, L2:66.3%) | Reg:0.34559 | FR[Hz](L1:37.1, L2:31.5)
+  Epoch 02 [0200/0231] (5.21s/b) | E0:0.5699 | E1:1.1900 | Acc(L1:83.9%, L2:64.8%) | Reg:0.40067 | FR[Hz](L1:36.7, L2:32.1)
+  Epoch 02 [0231/0231] (5.20s/b) | E0:0.5376 | E1:1.1475 | Acc(L1:84.8%, L2:66.0%) | Reg:0.31677 | FR[Hz](L1:36.2, L2:31.9)
+Epoch 02/05 (20.6 min) | Train E0:0.5752, E1:1.1455, Acc(L1:83.7%, L2:66.1%), Reg:0.35260, FR[Hz](L1:37.8, L2:32.7) | Dev E0:0.5691, E1:1.1954, Acc(L1:83.6%, L2:64.5%) [BEST]
+  Epoch 03 [0050/0231] (5.18s/b) | E0:0.5206 | E1:1.0946 | Acc(L1:85.3%, L2:67.7%) | Reg:0.32630 | FR[Hz](L1:35.2, L2:31.2)
+  Epoch 03 [0100/0231] (5.25s/b) | E0:0.4920 | E1:1.0451 | Acc(L1:85.7%, L2:69.0%) | Reg:0.29784 | FR[Hz](L1:35.2, L2:31.4)
+  Epoch 03 [0150/0231] (5.22s/b) | E0:0.5138 | E1:1.1264 | Acc(L1:85.4%, L2:66.9%) | Reg:0.35231 | FR[Hz](L1:34.1, L2:30.9)
+  Epoch 03 [0200/0231] (5.22s/b) | E0:0.4699 | E1:1.0341 | Acc(L1:86.3%, L2:69.2%) | Reg:0.31921 | FR[Hz](L1:34.8, L2:30.5)
+  Epoch 03 [0231/0231] (5.20s/b) | E0:0.4277 | E1:1.0367 | Acc(L1:87.7%, L2:69.1%) | Reg:0.30786 | FR[Hz](L1:34.2, L2:30.4)
+Epoch 03/05 (20.6 min) | Train E0:0.4930, E1:1.0749, Acc(L1:85.9%, L2:68.1%), Reg:0.32791, FR[Hz](L1:35.5, L2:31.0) | Dev E0:0.5021, E1:1.1126, Acc(L1:85.4%, L2:66.5%) [BEST]
+[LR Decay] Epoch 04 -> lr=0.0001
+  Epoch 04 [0050/0231] (5.21s/b) | E0:0.4554 | E1:1.0014 | Acc(L1:86.9%, L2:70.4%) | Reg:0.29578 | FR[Hz](L1:35.1, L2:30.6)
+  Epoch 04 [0100/0231] (5.21s/b) | E0:0.3742 | E1:0.9344 | Acc(L1:89.0%, L2:71.7%) | Reg:0.29219 | FR[Hz](L1:34.2, L2:30.6)
+  Epoch 04 [0150/0231] (5.21s/b) | E0:0.4363 | E1:0.9647 | Acc(L1:87.6%, L2:71.3%) | Reg:0.32423 | FR[Hz](L1:34.7, L2:30.7)
+  Epoch 04 [0200/0231] (5.18s/b) | E0:0.4061 | E1:0.9890 | Acc(L1:88.5%, L2:70.6%) | Reg:0.28323 | FR[Hz](L1:34.8, L2:30.1)
+  Epoch 04 [0231/0231] (5.16s/b) | E0:0.4141 | E1:0.9307 | Acc(L1:88.4%, L2:72.9%) | Reg:0.31302 | FR[Hz](L1:34.4, L2:30.4)
+Epoch 04/05 (20.4 min) | Train E0:0.4384, E1:0.9951, Acc(L1:87.5%, L2:70.3%), Reg:0.31332, FR[Hz](L1:34.5, L2:30.4) | Dev E0:0.4557, E1:1.0548, Acc(L1:86.6%, L2:68.2%) [BEST]
+  Epoch 05 [0050/0231] (5.12s/b) | E0:0.4271 | E1:1.0044 | Acc(L1:87.8%, L2:70.1%) | Reg:0.30607 | FR[Hz](L1:34.5, L2:29.8)
+  Epoch 05 [0100/0231] (5.11s/b) | E0:0.4287 | E1:1.0101 | Acc(L1:87.6%, L2:70.0%) | Reg:0.28931 | FR[Hz](L1:34.1, L2:29.9)
+  Epoch 05 [0150/0231] (5.17s/b) | E0:0.4167 | E1:0.9713 | Acc(L1:88.0%, L2:70.9%) | Reg:0.31405 | FR[Hz](L1:33.9, L2:30.5)
+  Epoch 05 [0200/0231] (5.18s/b) | E0:0.3881 | E1:0.9519 | Acc(L1:89.2%, L2:71.9%) | Reg:0.29563 | FR[Hz](L1:34.4, L2:30.4)
+  Epoch 05 [0231/0231] (5.18s/b) | E0:0.3825 | E1:0.8959 | Acc(L1:89.0%, L2:72.6%) | Reg:0.32083 | FR[Hz](L1:34.1, L2:30.2)
+Epoch 05/05 (20.5 min) | Train E0:0.4190, E1:0.9769, Acc(L1:88.0%, L2:70.8%), Reg:0.30788, FR[Hz](L1:34.2, L2:30.1) | Dev E0:0.4373, E1:1.0449, Acc(L1:87.2%, L2:68.6%) [BEST]
+
+Training finished. Best model saved to: Code/HP_E-prop/runs/hcp_eprop_2L512_cpc_hier_5ep_20261215_235032/best_model.pt
+=== [2/4] Stage-2 CTC Eval: HCP 2L512 [layers=all] Multi-EMA (0.0,0.5,0.85) + MLP512 + Beam=10 ===
+Traceback (most recent call last):
+  File "/home/s6326521/Master-Research/Code/HP_E-prop/src/eval_ctc_z_bar_bar.py", line 1158, in <module>
+    main()
+  File "/home/s6326521/Master-Research/Code/HP_E-prop/src/eval_ctc_z_bar_bar.py", line 753, in main
+    hp_model.load_state_dict(ckpt["model_state_dict"])
+  File "/home/s6326521/Master-Research/Code/HP_E-prop/src/model.py", line 499, in load_state_dict
+    return super().load_state_dict(remapped, strict=strict, assign=assign)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/s6326521/Master-Research/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 2639, in load_state_dict
+    raise RuntimeError(
+RuntimeError: Error(s) in loading state_dict for HPEPropNetwork:
+	Missing key(s) in state_dict: "B_0", "B_1", "w_top.0", "w_top.1". 
+	Unexpected key(s) in state_dict: "B_cpc_0_0", "B_cpc_0_1", "B_cpc_0_2", "B_cpc_1_0", "B_cpc_1_1", "B_cpc_1_2", "w_top_cpc.0.0", "w_top_cpc.0.1", "w_top_cpc.0.2", "w_top_cpc.1.0", "w_top_cpc.1.1", "w_top_cpc.1.2". 
