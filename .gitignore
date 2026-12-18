@@ -1,3 +1,4 @@
+data
 /ds005574
 /ds005574-1.0.3
 /Code/precoss-beta
@@ -8,7 +9,6 @@ LaTeX/*
 /Spike_TIMIT
 /TIMIT
 /Code/eligibility_propagation/Figure_2_TIMIT/dataset
-/Code/HP_E-prop/data
 /Code/HP_E-prop/sh
 
 AGENTS.md

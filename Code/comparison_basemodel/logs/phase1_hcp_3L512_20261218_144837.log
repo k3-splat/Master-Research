@@ -1,0 +1,149 @@
+============================================================
+Phase 1 Pipeline Started : 20261218_144837
+Host                     : keitaro-sunagawa-MS-7E06
+Work dir                 : /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel
+Src dir                  : /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/src
+Python                   : /home/keitaro-sunagawa/anaconda3/envs/podcastECoG/bin/python3
+Log file                 : /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/logs/phase1_hcp_3L512_20261218_144837.log
+============================================================
+
+=== [Step 1/3] Extracting fbank + Trained & Untrained HCP E-prop (hcp_3L512) ===
+=== [1/3] Extracting TIMIT-identical 123-dim fbank (100 Hz -> 50 Hz) ===
+  Saved fbank: /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/data/features_50hz/fbank_50hz.h5 | shape=(90000, 123) | norm=podcast
+
+=== [2/3] Extracting Trained HCP E-prop (hcp_3L512) at 50 Hz ===
+    windows 024/090 (26.6s)
+    windows 048/090 (52.8s)
+    windows 072/090 (79.1s)
+    windows 090/090 (105.4s)
+  Saved Trained: /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/data/features_50hz/hcp_3L512_50hz.h5 | FR={'fr_l1_hz': 38.28500217013889, 'fr_l2_hz': 29.573526475694443, 'fr_l3_hz': 24.765731336805555}
+  Saved Trained Spikes: /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/data/features_50hz/hcp_3L512_spikes_50hz.h5
+
+=== [3/3] Extracting Untrained HCP E-prop (hcp_3L512_untrained) at 50 Hz ===
+    windows 024/090 (26.4s)
+    windows 048/090 (52.6s)
+    windows 072/090 (78.9s)
+    windows 090/090 (105.2s)
+  Saved Untrained: /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/data/features_50hz/hcp_3L512_untrained_50hz.h5 | FR={'fr_l1_hz': 72.04093098958333, 'fr_l2_hz': 30.47601779513889, 'fr_l3_hz': 21.472957899305555}
+
+[Done] Metadata saved to: /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/data/features_50hz/hcp_3L512_extract_meta.json
+
+=== [Step 2/3] Extracting Public SSL Baselines (auto-downloaded from Hugging Face) ===
+Loaded audio: /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/data/processed/podcast_ecog_50hz/podcast_16k.npy | samples=28800000 (1800.00s)
+
+=== Extracting [wav2vec2] (facebook/wav2vec2-base) ===
+/home/keitaro-sunagawa/anaconda3/envs/podcastECoG/lib/python3.12/site-packages/transformers/configuration_utils.py:302: UserWarning: Passing `gradient_checkpointing` to a config initialization is deprecated and will be removed in v5 Transformers. Using `model.gradient_checkpointing_enable()` instead, or if you are using the `Trainer` API, pass `gradient_checkpointing=True` in your `TrainingArguments`.
+  warnings.warn(
+  Detected 13 hidden states (layer_00..layer_12), dim=768
+  [wav2vec2] windows 020/090 (7.6s)
+  [wav2vec2] windows 040/090 (8.2s)
+  [wav2vec2] windows 060/090 (8.9s)
+  [wav2vec2] windows 080/090 (9.6s)
+  [wav2vec2] windows 090/090 (10.0s)
+  Saved: /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/data/features_50hz/wav2vec2_50hz.h5 (10.3s)
+
+=== Extracting [hubert] (facebook/hubert-base-ls960) ===
+  Detected 13 hidden states (layer_00..layer_12), dim=768
+  [hubert] windows 020/090 (5.7s)
+  [hubert] windows 040/090 (6.4s)
+  [hubert] windows 060/090 (7.1s)
+  [hubert] windows 080/090 (7.8s)
+  [hubert] windows 090/090 (8.2s)
+  Saved: /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/data/features_50hz/hubert_50hz.h5 (8.5s)
+
+=== Extracting [wavlm] (microsoft/wavlm-base-plus) ===
+/home/keitaro-sunagawa/anaconda3/envs/podcastECoG/lib/python3.12/site-packages/torch/nn/functional.py:5193: UserWarning: Support for mismatched key_padding_mask and attn_mask is deprecated. Use same type for both instead.
+  warnings.warn(
+  Detected 13 hidden states (layer_00..layer_12), dim=768
+  [wavlm] windows 020/090 (7.3s)
+  [wavlm] windows 040/090 (9.4s)
+  [wavlm] windows 060/090 (11.5s)
+  [wavlm] windows 080/090 (13.5s)
+  [wavlm] windows 090/090 (14.6s)
+  Saved: /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/data/features_50hz/wavlm_50hz.h5 (14.9s)
+
+=== Extracting [hubert_phoneme] (Peacockery/hubert-base-phoneme-en) ===
+  Detected 13 hidden states (layer_00..layer_12), dim=768
+  [hubert_phoneme] windows 020/090 (5.7s)
+  [hubert_phoneme] windows 040/090 (6.4s)
+  [hubert_phoneme] windows 060/090 (7.1s)
+  [hubert_phoneme] windows 080/090 (7.8s)
+  [hubert_phoneme] windows 090/090 (8.2s)
+  Saved: /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/data/features_50hz/hubert_phoneme_50hz.h5 (8.5s)
+
+[All Done] SSL extraction summary saved to: /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/data/features_50hz/ssl_extract_meta.json
+
+=== [Step 3/3] Running Phase 1 Time-Lagged Ridge Encoding (10-fold Block CV) ===
+=== [1/3] Loading 50 Hz High-Gamma ECoG across all subjects ===
+  Loaded ECoG: shape=(90000, 1268) across 9 subjects
+  Lags (11): [-500.0, -400.0, -300.0, -200.0, -100.0, 0.0, 100.0, 200.0, 300.0, 400.0, 500.0] ms
+  CV: 10-fold contiguous block | guard=5.0s (250 frames) | inner=3-fold
+  Alphas (13): 10^1.0 .. 10^7.0
+
+=== [2/3] Running Ridge Encoding on 7 feature files ===
+
+--- Model: fbank (1 layers) ---
+  fbank                  | layer_00  (P= 1353) | mean_r=0.0338 | top10%=0.2011 | max=0.4104 | r>0.1: 126 (16.5s)
+
+--- Model: hcp_3L512 (4 layers) ---
+  hcp_3L512              | layer_01  (P= 5632) | mean_r=0.0367 | top10%=0.2243 | max=0.4582 | r>0.1: 145 (82.0s)
+  hcp_3L512              | layer_02  (P= 5632) | mean_r=0.0368 | top10%=0.2254 | max=0.4617 | r>0.1: 148 (82.1s)
+  hcp_3L512              | layer_03  (P= 5632) | mean_r=0.0385 | top10%=0.2251 | max=0.4627 | r>0.1: 148 (82.1s)
+  hcp_3L512              | layer_all (P=16896) | mean_r=0.0376 | top10%=0.2308 | max=0.4725 | r>0.1: 151 (899.0s)
+
+--- Model: hcp_3L512_untrained (4 layers) ---
+  hcp_3L512_untrained    | layer_01  (P= 5632) | mean_r=0.0378 | top10%=0.2275 | max=0.4552 | r>0.1: 148 (81.7s)
+  hcp_3L512_untrained    | layer_02  (P= 5632) | mean_r=0.0383 | top10%=0.2273 | max=0.4507 | r>0.1: 147 (82.2s)
+  hcp_3L512_untrained    | layer_03  (P= 5632) | mean_r=0.0359 | top10%=0.2150 | max=0.4358 | r>0.1: 140 (82.2s)
+  hcp_3L512_untrained    | layer_all (P=16896) | mean_r=0.0373 | top10%=0.2266 | max=0.4572 | r>0.1: 146 (895.7s)
+
+--- Model: wav2vec2 (13 layers) ---
+  wav2vec2               | layer_00  (P= 8448) | mean_r=0.0388 | top10%=0.2357 | max=0.4812 | r>0.1: 158 (190.6s)
+  wav2vec2               | layer_01  (P= 8448) | mean_r=0.0417 | top10%=0.2438 | max=0.4906 | r>0.1: 166 (191.0s)
+  wav2vec2               | layer_02  (P= 8448) | mean_r=0.0420 | top10%=0.2473 | max=0.4982 | r>0.1: 169 (191.2s)
+  wav2vec2               | layer_03  (P= 8448) | mean_r=0.0429 | top10%=0.2499 | max=0.5045 | r>0.1: 175 (191.4s)
+  wav2vec2               | layer_04  (P= 8448) | mean_r=0.0427 | top10%=0.2524 | max=0.5070 | r>0.1: 181 (191.3s)
+  wav2vec2               | layer_05  (P= 8448) | mean_r=0.0438 | top10%=0.2550 | max=0.5117 | r>0.1: 183 (191.4s)
+  wav2vec2               | layer_06  (P= 8448) | mean_r=0.0429 | top10%=0.2563 | max=0.5109 | r>0.1: 184 (191.5s)
+  wav2vec2               | layer_07  (P= 8448) | mean_r=0.0453 | top10%=0.2580 | max=0.5119 | r>0.1: 188 (191.5s)
+  wav2vec2               | layer_08  (P= 8448) | mean_r=0.0441 | top10%=0.2593 | max=0.5121 | r>0.1: 188 (191.6s)
+  wav2vec2               | layer_09  (P= 8448) | mean_r=0.0437 | top10%=0.2573 | max=0.5114 | r>0.1: 184 (191.5s)
+  wav2vec2               | layer_10  (P= 8448) | mean_r=0.0426 | top10%=0.2517 | max=0.5075 | r>0.1: 173 (191.2s)
+  wav2vec2               | layer_11  (P= 8448) | mean_r=0.0378 | top10%=0.2209 | max=0.4619 | r>0.1: 149 (190.4s)
+  wav2vec2               | layer_12  (P= 8448) | mean_r=0.0360 | top10%=0.2239 | max=0.4707 | r>0.1: 144 (189.0s)
+
+--- Model: hubert (13 layers) ---
+  hubert                 | layer_00  (P= 8448) | mean_r=0.0392 | top10%=0.2353 | max=0.4773 | r>0.1: 156 (189.3s)
+  hubert                 | layer_01  (P= 8448) | mean_r=0.0399 | top10%=0.2429 | max=0.4837 | r>0.1: 166 (190.5s)
+  hubert                 | layer_02  (P= 8448) | mean_r=0.0409 | top10%=0.2460 | max=0.4921 | r>0.1: 165 (191.0s)
+  hubert                 | layer_03  (P= 8448) | mean_r=0.0417 | top10%=0.2480 | max=0.4966 | r>0.1: 170 (191.1s)
+  hubert                 | layer_04  (P= 8448) | mean_r=0.0413 | top10%=0.2488 | max=0.5005 | r>0.1: 171 (191.3s)
+  hubert                 | layer_05  (P= 8448) | mean_r=0.0424 | top10%=0.2521 | max=0.5020 | r>0.1: 179 (191.2s)
+  hubert                 | layer_06  (P= 8448) | mean_r=0.0438 | top10%=0.2549 | max=0.5074 | r>0.1: 182 (191.3s)
+  hubert                 | layer_07  (P= 8448) | mean_r=0.0440 | top10%=0.2562 | max=0.5094 | r>0.1: 184 (191.4s)
+  hubert                 | layer_08  (P= 8448) | mean_r=0.0449 | top10%=0.2576 | max=0.5099 | r>0.1: 188 (191.5s)
+  hubert                 | layer_09  (P= 8448) | mean_r=0.0442 | top10%=0.2587 | max=0.5113 | r>0.1: 187 (191.6s)
+  hubert                 | layer_10  (P= 8448) | mean_r=0.0450 | top10%=0.2615 | max=0.5179 | r>0.1: 188 (191.5s)
+  hubert                 | layer_11  (P= 8448) | mean_r=0.0433 | top10%=0.2582 | max=0.5224 | r>0.1: 180 (191.4s)
+  hubert                 | layer_12  (P= 8448) | mean_r=0.0402 | top10%=0.2467 | max=0.5150 | r>0.1: 165 (189.2s)
+
+--- Model: wavlm (13 layers) ---
+  wavlm                  | layer_00  (P= 8448) | mean_r=0.0381 | top10%=0.2341 | max=0.4740 | r>0.1: 158 (189.0s)
+  wavlm                  | layer_01  (P= 8448) | mean_r=0.0395 | top10%=0.2431 | max=0.4908 | r>0.1: 165 (190.4s)
+  wavlm                  | layer_02  (P= 8448) | mean_r=0.0425 | top10%=0.2469 | max=0.4996 | r>0.1: 171 (190.8s)
+  wavlm                  | layer_03  (P= 8448) | mean_r=0.0424 | top10%=0.2496 | max=0.5071 | r>0.1: 173 (191.1s)
+  wavlm                  | layer_04  (P= 8448) | mean_r=0.0442 | top10%=0.2538 | max=0.5139 | r>0.1: 179 (191.3s)
+  wavlm                  | layer_05  (P= 8448) | mean_r=0.0452 | top10%=0.2556 | max=0.5187 | r>0.1: 185 (191.2s)
+  wavlm                  | layer_06  (P= 8448) | mean_r=0.0457 | top10%=0.2580 | max=0.5237 | r>0.1: 186 (191.4s)
+  wavlm                  | layer_07  (P= 8448) | mean_r=0.0472 | top10%=0.2619 | max=0.5220 | r>0.1: 189 (191.4s)
+  wavlm                  | layer_08  (P= 8448) | mean_r=0.0472 | top10%=0.2626 | max=0.5170 | r>0.1: 194 (191.3s)
+  wavlm                  | layer_09  (P= 8448) | mean_r=0.0476 | top10%=0.2651 | max=0.5194 | r>0.1: 193 (191.4s)
+  wavlm                  | layer_10  (P= 8448) | mean_r=0.0476 | top10%=0.2652 | max=0.5243 | r>0.1: 192 (191.4s)
+  wavlm                  | layer_11  (P= 8448) | mean_r=0.0463 | top10%=0.2614 | max=0.5240 | r>0.1: 184 (191.3s)
+  wavlm                  | layer_12  (P= 8448) | mean_r=0.0430 | top10%=0.2492 | max=0.5198 | r>0.1: 170 (189.7s)
+
+--- Model: hubert_phoneme (13 layers) ---
+  hubert_phoneme         | layer_00  (P= 8448) | mean_r=0.0393 | top10%=0.2358 | max=0.4782 | r>0.1: 158 (189.3s)
+  hubert_phoneme         | layer_01  (P= 8448) | mean_r=0.0404 | top10%=0.2445 | max=0.4869 | r>0.1: 167 (190.4s)
+  hubert_phoneme         | layer_02  (P= 8448) | mean_r=0.0419 | top10%=0.2477 | max=0.4933 | r>0.1: 171 (190.9s)
+  hubert_phoneme         | layer_03  (P= 8448) | mean_r=0.0420 | top10%=0.2497 | max=0.4975 | r>0.1: 173 (191.2s)
