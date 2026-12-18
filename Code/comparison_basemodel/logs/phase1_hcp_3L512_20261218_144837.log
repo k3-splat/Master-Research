@@ -147,3 +147,25 @@ Loaded audio: /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/d
   hubert_phoneme         | layer_01  (P= 8448) | mean_r=0.0404 | top10%=0.2445 | max=0.4869 | r>0.1: 167 (190.4s)
   hubert_phoneme         | layer_02  (P= 8448) | mean_r=0.0419 | top10%=0.2477 | max=0.4933 | r>0.1: 171 (190.9s)
   hubert_phoneme         | layer_03  (P= 8448) | mean_r=0.0420 | top10%=0.2497 | max=0.4975 | r>0.1: 173 (191.2s)
+  hubert_phoneme         | layer_04  (P= 8448) | mean_r=0.0417 | top10%=0.2508 | max=0.5017 | r>0.1: 174 (191.2s)
+  hubert_phoneme         | layer_05  (P= 8448) | mean_r=0.0432 | top10%=0.2538 | max=0.5064 | r>0.1: 184 (191.1s)
+  hubert_phoneme         | layer_06  (P= 8448) | mean_r=0.0443 | top10%=0.2563 | max=0.5136 | r>0.1: 186 (191.2s)
+  hubert_phoneme         | layer_07  (P= 8448) | mean_r=0.0451 | top10%=0.2568 | max=0.5172 | r>0.1: 186 (191.2s)
+  hubert_phoneme         | layer_08  (P= 8448) | mean_r=0.0466 | top10%=0.2582 | max=0.5197 | r>0.1: 190 (191.3s)
+  hubert_phoneme         | layer_09  (P= 8448) | mean_r=0.0462 | top10%=0.2583 | max=0.5218 | r>0.1: 187 (191.0s)
+  hubert_phoneme         | layer_10  (P= 8448) | mean_r=0.0468 | top10%=0.2584 | max=0.5185 | r>0.1: 188 (190.9s)
+  hubert_phoneme         | layer_11  (P= 8448) | mean_r=0.0445 | top10%=0.2543 | max=0.5179 | r>0.1: 179 (190.0s)
+  hubert_phoneme         | layer_12  (P= 8448) | mean_r=0.0406 | top10%=0.2454 | max=0.5093 | r>0.1: 160 (188.5s)
+
+=== [3/3] Saving Results ===
+  CSV : /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/results/phase1_ridge/summary_table.csv
+  JSON: /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/results/phase1_ridge/encoding_results.json
+  NPZ : /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/results/phase1_ridge/encoding_r_per_electrode.npz
+[All Done in 203.8 min]
+
+============================================================
+Phase 1 Pipeline Completed : 20261218_181658
+Summary CSV                : /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/results/phase1_ridge/summary_table.csv
+Full Results JSON          : /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/results/phase1_ridge/encoding_results.json
+Per-Electrode NPZ          : /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/results/phase1_ridge/encoding_r_per_electrode.npz
+============================================================

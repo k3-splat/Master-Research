@@ -1,0 +1,179 @@
+============================================================
+Phase 1 ROI Analysis Started : 20261218_210858
+NPZ Input                    : /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/results/phase1_ridge/encoding_r_per_electrode.npz
+Output Dir                   : /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/results/phase1_roi_analysis
+============================================================
+=== [1/5] Loading Phase 1 Per-Electrode Results ===
+  Loaded 1268 electrodes and 7 models: ['fbank', 'hcp_3L512', 'hcp_3L512_untrained', 'wav2vec2', 'hubert', 'wavlm', 'hubert_phoneme']
+
+=== [2/5] Assigning Anatomical ROIs (atlas_source=aal) ===
+  Loading AAL atlas (SPM12) ...
+
+  ROI Distribution [Atlas=aal] (Total=1268, Responsive Union [r>0.10]=199):
+    Early_Auditory  : total=   9 | responsive=  7 ( 77.8%)
+    STG             : total= 117 | responsive= 58 ( 49.6%)
+    MTG             : total= 179 | responsive= 34 ( 19.0%)
+    IFG             : total= 183 | responsive= 43 ( 23.5%)
+    SM              : total= 221 | responsive= 29 ( 13.1%)
+    IPL             : total=  88 | responsive=  7 (  8.0%)
+    Other           : total= 471 | responsive= 21 (  4.5%)
+
+=== [3/5] Computing ROI x Model x Layer Summary Tables ===
+
+  --- Key Comparison on Auditory-Responsive Union (r > 0.10) ---
+
+  [ROI: Early_Auditory (n=7)]
+    fbank                  | layer_00  | mean_r=0.2899 ± 0.0221 | med=0.3027 | max=0.3390
+    hcp_3L512              | layer_01  | mean_r=0.3044 ± 0.0232 | med=0.3267 | max=0.3554
+    hcp_3L512              | layer_02  | mean_r=0.3026 ± 0.0230 | med=0.3241 | max=0.3557
+    hcp_3L512              | layer_03  | mean_r=0.2991 ± 0.0225 | med=0.3191 | max=0.3499
+    hcp_3L512              | layer_all | mean_r=0.3090 ± 0.0234 | med=0.3322 | max=0.3573
+    hcp_3L512_untrained    | layer_01  | mean_r=0.3081 ± 0.0233 | med=0.3262 | max=0.3589
+    hcp_3L512_untrained    | layer_02  | mean_r=0.3047 ± 0.0229 | med=0.3173 | max=0.3594
+    hcp_3L512_untrained    | layer_03  | mean_r=0.2977 ± 0.0221 | med=0.3094 | max=0.3540
+    hcp_3L512_untrained    | layer_all | mean_r=0.3089 ± 0.0235 | med=0.3259 | max=0.3605
+    wav2vec2               | layer_01  | mean_r=0.3162 ± 0.0241 | med=0.3316 | max=0.3681
+    hubert                 | layer_01  | mean_r=0.3175 ± 0.0244 | med=0.3350 | max=0.3688
+    wavlm                  | layer_01  | mean_r=0.3178 ± 0.0239 | med=0.3295 | max=0.3702
+    hubert_phoneme         | layer_01  | mean_r=0.3196 ± 0.0245 | med=0.3369 | max=0.3705
+
+  [ROI: STG (n=58)]
+    fbank                  | layer_00  | mean_r=0.1815 ± 0.0109 | med=0.1691 | max=0.3884
+    hcp_3L512              | layer_01  | mean_r=0.2009 ± 0.0122 | med=0.1871 | max=0.4582
+    hcp_3L512              | layer_02  | mean_r=0.2021 ± 0.0122 | med=0.1919 | max=0.4617
+    hcp_3L512              | layer_03  | mean_r=0.2020 ± 0.0123 | med=0.1916 | max=0.4627
+    hcp_3L512              | layer_all | mean_r=0.2070 ± 0.0126 | med=0.1991 | max=0.4725
+    hcp_3L512_untrained    | layer_01  | mean_r=0.2036 ± 0.0122 | med=0.1909 | max=0.4552
+    hcp_3L512_untrained    | layer_02  | mean_r=0.2033 ± 0.0121 | med=0.1937 | max=0.4507
+    hcp_3L512_untrained    | layer_03  | mean_r=0.1895 ± 0.0122 | med=0.1877 | max=0.4272
+    hcp_3L512_untrained    | layer_all | mean_r=0.2003 ± 0.0127 | med=0.1965 | max=0.4572
+    wav2vec2               | layer_08  | mean_r=0.2312 ± 0.0134 | med=0.2156 | max=0.5121
+    hubert                 | layer_10  | mean_r=0.2338 ± 0.0135 | med=0.2195 | max=0.5179
+    wavlm                  | layer_10  | mean_r=0.2362 ± 0.0135 | med=0.2223 | max=0.5243
+    hubert_phoneme         | layer_07  | mean_r=0.2315 ± 0.0134 | med=0.2187 | max=0.5172
+
+  [ROI: EarlyAud_plus_STG (n=65)]
+    fbank                  | layer_00  | mean_r=0.1932 ± 0.0108 | med=0.1811 | max=0.3884
+    hcp_3L512              | layer_01  | mean_r=0.2121 ± 0.0118 | med=0.1940 | max=0.4582
+    hcp_3L512              | layer_02  | mean_r=0.2129 ± 0.0118 | med=0.1956 | max=0.4617
+    hcp_3L512              | layer_03  | mean_r=0.2124 ± 0.0118 | med=0.1981 | max=0.4627
+    hcp_3L512              | layer_all | mean_r=0.2180 ± 0.0121 | med=0.2023 | max=0.4725
+    hcp_3L512_untrained    | layer_01  | mean_r=0.2148 ± 0.0119 | med=0.1978 | max=0.4552
+    hcp_3L512_untrained    | layer_02  | mean_r=0.2142 ± 0.0117 | med=0.1968 | max=0.4507
+    hcp_3L512_untrained    | layer_03  | mean_r=0.2011 ± 0.0118 | med=0.1925 | max=0.4272
+    hcp_3L512_untrained    | layer_all | mean_r=0.2120 ± 0.0123 | med=0.1994 | max=0.4572
+    wav2vec2               | layer_09  | mean_r=0.2389 ± 0.0125 | med=0.2304 | max=0.5114
+    hubert                 | layer_10  | mean_r=0.2417 ± 0.0125 | med=0.2388 | max=0.5179
+    wavlm                  | layer_10  | mean_r=0.2435 ± 0.0125 | med=0.2460 | max=0.5243
+    hubert_phoneme         | layer_06  | mean_r=0.2400 ± 0.0125 | med=0.2343 | max=0.5136
+
+  [ROI: MTG (n=34)]
+    fbank                  | layer_00  | mean_r=0.1545 ± 0.0162 | med=0.1303 | max=0.4104
+    hcp_3L512              | layer_01  | mean_r=0.1786 ± 0.0183 | med=0.1545 | max=0.4482
+    hcp_3L512              | layer_02  | mean_r=0.1785 ± 0.0184 | med=0.1531 | max=0.4492
+    hcp_3L512              | layer_03  | mean_r=0.1774 ± 0.0181 | med=0.1480 | max=0.4441
+    hcp_3L512              | layer_all | mean_r=0.1832 ± 0.0187 | med=0.1547 | max=0.4547
+    hcp_3L512_untrained    | layer_01  | mean_r=0.1797 ± 0.0183 | med=0.1572 | max=0.4483
+    hcp_3L512_untrained    | layer_02  | mean_r=0.1807 ± 0.0183 | med=0.1551 | max=0.4461
+    hcp_3L512_untrained    | layer_03  | mean_r=0.1716 ± 0.0179 | med=0.1328 | max=0.4358
+    hcp_3L512_untrained    | layer_all | mean_r=0.1808 ± 0.0186 | med=0.1413 | max=0.4521
+    wav2vec2               | layer_08  | mean_r=0.2133 ± 0.0197 | med=0.1680 | max=0.4736
+    hubert                 | layer_10  | mean_r=0.2156 ± 0.0199 | med=0.1707 | max=0.4806
+    wavlm                  | layer_09  | mean_r=0.2193 ± 0.0196 | med=0.1760 | max=0.4797
+    hubert_phoneme         | layer_10  | mean_r=0.2133 ± 0.0197 | med=0.1648 | max=0.4778
+
+  [ROI: IFG (n=43)]
+    fbank                  | layer_00  | mean_r=0.1044 ± 0.0060 | med=0.0966 | max=0.1925
+    hcp_3L512              | layer_01  | mean_r=0.1244 ± 0.0066 | med=0.1119 | max=0.2227
+    hcp_3L512              | layer_02  | mean_r=0.1273 ± 0.0067 | med=0.1148 | max=0.2253
+    hcp_3L512              | layer_03  | mean_r=0.1296 ± 0.0066 | med=0.1196 | max=0.2300
+    hcp_3L512              | layer_all | mean_r=0.1310 ± 0.0067 | med=0.1192 | max=0.2326
+    hcp_3L512_untrained    | layer_01  | mean_r=0.1246 ± 0.0070 | med=0.1129 | max=0.2266
+    hcp_3L512_untrained    | layer_02  | mean_r=0.1260 ± 0.0069 | med=0.1155 | max=0.2289
+    hcp_3L512_untrained    | layer_03  | mean_r=0.1210 ± 0.0067 | med=0.1110 | max=0.2218
+    hcp_3L512_untrained    | layer_all | mean_r=0.1275 ± 0.0071 | med=0.1159 | max=0.2314
+    wav2vec2               | layer_08  | mean_r=0.1750 ± 0.0090 | med=0.1572 | max=0.3336
+    hubert                 | layer_10  | mean_r=0.1739 ± 0.0091 | med=0.1563 | max=0.3347
+    wavlm                  | layer_09  | mean_r=0.1837 ± 0.0093 | med=0.1661 | max=0.3424
+    hubert_phoneme         | layer_10  | mean_r=0.1769 ± 0.0092 | med=0.1585 | max=0.3480
+
+  [ROI: SM (n=29)]
+    fbank                  | layer_00  | mean_r=0.1533 ± 0.0165 | med=0.1179 | max=0.3876
+    hcp_3L512              | layer_01  | mean_r=0.1699 ± 0.0179 | med=0.1192 | max=0.4351
+    hcp_3L512              | layer_02  | mean_r=0.1706 ± 0.0179 | med=0.1204 | max=0.4399
+    hcp_3L512              | layer_03  | mean_r=0.1704 ± 0.0180 | med=0.1216 | max=0.4408
+    hcp_3L512              | layer_all | mean_r=0.1746 ± 0.0183 | med=0.1234 | max=0.4494
+    hcp_3L512_untrained    | layer_01  | mean_r=0.1719 ± 0.0182 | med=0.1247 | max=0.4382
+    hcp_3L512_untrained    | layer_02  | mean_r=0.1711 ± 0.0181 | med=0.1268 | max=0.4343
+    hcp_3L512_untrained    | layer_03  | mean_r=0.1603 ± 0.0176 | med=0.1240 | max=0.4231
+    hcp_3L512_untrained    | layer_all | mean_r=0.1708 ± 0.0181 | med=0.1259 | max=0.4423
+    wav2vec2               | layer_03  | mean_r=0.1885 ± 0.0188 | med=0.1599 | max=0.4667
+    hubert                 | layer_11  | mean_r=0.1885 ± 0.0202 | med=0.1640 | max=0.4783
+    wavlm                  | layer_11  | mean_r=0.1878 ± 0.0207 | med=0.1709 | max=0.4801
+    hubert_phoneme         | layer_06  | mean_r=0.1886 ± 0.0200 | med=0.1658 | max=0.4717
+
+  [ROI: Other (n=21)]
+    fbank                  | layer_00  | mean_r=0.1608 ± 0.0210 | med=0.1064 | max=0.3177
+    hcp_3L512              | layer_01  | mean_r=0.1775 ± 0.0221 | med=0.1188 | max=0.3432
+    hcp_3L512              | layer_02  | mean_r=0.1791 ± 0.0219 | med=0.1227 | max=0.3434
+    hcp_3L512              | layer_03  | mean_r=0.1799 ± 0.0218 | med=0.1258 | max=0.3444
+    hcp_3L512              | layer_all | mean_r=0.1841 ± 0.0226 | med=0.1259 | max=0.3549
+    hcp_3L512_untrained    | layer_01  | mean_r=0.1817 ± 0.0231 | med=0.1210 | max=0.3564
+    hcp_3L512_untrained    | layer_02  | mean_r=0.1815 ± 0.0227 | med=0.1212 | max=0.3513
+    hcp_3L512_untrained    | layer_03  | mean_r=0.1651 ± 0.0210 | med=0.1172 | max=0.3390
+    hcp_3L512_untrained    | layer_all | mean_r=0.1778 ± 0.0219 | med=0.1212 | max=0.3608
+    wav2vec2               | layer_08  | mean_r=0.2001 ± 0.0196 | med=0.1749 | max=0.3440
+    hubert                 | layer_10  | mean_r=0.2025 ± 0.0202 | med=0.1775 | max=0.3521
+    wavlm                  | layer_09  | mean_r=0.2047 ± 0.0191 | med=0.1881 | max=0.3470
+    hubert_phoneme         | layer_08  | mean_r=0.2002 ± 0.0198 | med=0.1755 | max=0.3446
+
+=== [4/5] Running Paired Wilcoxon Tests with FDR Correction ===
+
+  --- Key Statistical Tests (EarlyAud_plus_STG, STG & ALL_RESPONSIVE) ---
+  [STG               n= 58] hcp_3L512:layer_01 vs hcp_3L512_untrained:layer_01 | Δr=-0.0026 | win= 24.1% | q=3.80e-05 *
+  [STG               n= 58] hcp_3L512:layer_02 vs hcp_3L512_untrained:layer_02 | Δr=-0.0012 | win= 31.0% | q=3.91e-02 *
+  [STG               n= 58] hcp_3L512:layer_03 vs hcp_3L512_untrained:layer_03 | Δr=+0.0125 | win= 87.9% | q=1.88e-08 *
+  [STG               n= 58] hcp_3L512:layer_all vs hcp_3L512_untrained:layer_all | Δr=+0.0067 | win= 58.6% | q=1.15e-02 *
+  [STG               n= 58] hcp_3L512:layer_03 vs hcp_3L512:layer_01     | Δr=+0.0011 | win= 53.4% | q=1.59e-01  
+  [STG               n= 58] hcp_3L512:layer_03 vs fbank:layer_00         | Δr=+0.0204 | win=100.0% | q=1.50e-10 *
+  [STG               n= 58] hcp_3L512:layer_all vs fbank:layer_00        | Δr=+0.0254 | win=100.0% | q=1.50e-10 *
+  [STG               n= 58] hcp_3L512:layer_all vs wav2vec2:layer_08     | Δr=-0.0242 | win= 15.5% | q=7.57e-09 *
+  [STG               n= 58] hcp_3L512:layer_all vs hubert:layer_10       | Δr=-0.0268 | win= 13.8% | q=1.57e-09 *
+  [STG               n= 58] hcp_3L512:layer_all vs wavlm:layer_09        | Δr=-0.0292 | win= 12.1% | q=1.67e-09 *
+  [STG               n= 58] hcp_3L512:layer_all vs hubert_phoneme:layer_10 | Δr=-0.0232 | win= 19.0% | q=2.98e-08 *
+  [EarlyAud_plus_STG n= 65] hcp_3L512:layer_01 vs hcp_3L512_untrained:layer_01 | Δr=-0.0028 | win= 23.1% | q=6.20e-06 *
+  [EarlyAud_plus_STG n= 65] hcp_3L512:layer_02 vs hcp_3L512_untrained:layer_02 | Δr=-0.0013 | win= 30.8% | q=2.21e-02 *
+  [EarlyAud_plus_STG n= 65] hcp_3L512:layer_03 vs hcp_3L512_untrained:layer_03 | Δr=+0.0113 | win= 83.1% | q=3.13e-08 *
+  [EarlyAud_plus_STG n= 65] hcp_3L512:layer_all vs hcp_3L512_untrained:layer_all | Δr=+0.0060 | win= 56.9% | q=1.36e-02 *
+  [EarlyAud_plus_STG n= 65] hcp_3L512:layer_03 vs hcp_3L512:layer_01     | Δr=+0.0004 | win= 47.7% | q=6.49e-01  
+  [EarlyAud_plus_STG n= 65] hcp_3L512:layer_03 vs fbank:layer_00         | Δr=+0.0192 | win= 98.5% | q=1.39e-11 *
+  [EarlyAud_plus_STG n= 65] hcp_3L512:layer_all vs fbank:layer_00        | Δr=+0.0248 | win=100.0% | q=1.23e-11 *
+  [EarlyAud_plus_STG n= 65] hcp_3L512:layer_all vs wav2vec2:layer_08     | Δr=-0.0209 | win= 21.5% | q=4.62e-08 *
+  [EarlyAud_plus_STG n= 65] hcp_3L512:layer_all vs hubert:layer_10       | Δr=-0.0237 | win= 18.5% | q=2.55e-09 *
+  [EarlyAud_plus_STG n= 65] hcp_3L512:layer_all vs wavlm:layer_09        | Δr=-0.0252 | win= 18.5% | q=1.05e-08 *
+  [EarlyAud_plus_STG n= 65] hcp_3L512:layer_all vs hubert_phoneme:layer_10 | Δr=-0.0194 | win= 24.6% | q=5.02e-07 *
+  [ALL_RESPONSIVE    n=199] hcp_3L512:layer_01 vs hcp_3L512_untrained:layer_01 | Δr=-0.0022 | win= 30.7% | q=2.67e-08 *
+  [ALL_RESPONSIVE    n=199] hcp_3L512:layer_02 vs hcp_3L512_untrained:layer_02 | Δr=-0.0010 | win= 35.7% | q=9.58e-04 *
+  [ALL_RESPONSIVE    n=199] hcp_3L512:layer_03 vs hcp_3L512_untrained:layer_03 | Δr=+0.0095 | win= 83.9% | q=1.37e-22 *
+  [ALL_RESPONSIVE    n=199] hcp_3L512:layer_all vs hcp_3L512_untrained:layer_all | Δr=+0.0044 | win= 63.8% | q=3.24e-07 *
+  [ALL_RESPONSIVE    n=199] hcp_3L512:layer_03 vs hcp_3L512:layer_01     | Δr=+0.0016 | win= 57.3% | q=4.45e-04 *
+  [ALL_RESPONSIVE    n=199] hcp_3L512:layer_03 vs fbank:layer_00         | Δr=+0.0207 | win= 97.0% | q=6.19e-31 *
+  [ALL_RESPONSIVE    n=199] hcp_3L512:layer_all vs fbank:layer_00        | Δr=+0.0248 | win= 98.5% | q=6.19e-31 *
+  [ALL_RESPONSIVE    n=199] hcp_3L512:layer_all vs wav2vec2:layer_08     | Δr=-0.0253 | win= 18.1% | q=2.59e-23 *
+  [ALL_RESPONSIVE    n=199] hcp_3L512:layer_all vs hubert:layer_10       | Δr=-0.0269 | win= 16.1% | q=1.00e-25 *
+  [ALL_RESPONSIVE    n=199] hcp_3L512:layer_all vs wavlm:layer_09        | Δr=-0.0311 | win= 14.1% | q=5.76e-26 *
+  [ALL_RESPONSIVE    n=199] hcp_3L512:layer_all vs hubert_phoneme:layer_10 | Δr=-0.0255 | win= 18.1% | q=1.43e-22 *
+
+=== [5/5] Generating Figures ===
+  Saved: /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/results/phase1_roi_analysis/fig1_layer_profiles_by_roi.png
+  Saved: /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/results/phase1_roi_analysis/fig2_roi_model_comparison_bar.png
+  Saved: /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/results/phase1_roi_analysis/fig3_hcp_advantage_scatter.png
+  Saved: /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/results/phase1_roi_analysis/fig4_brain_maps.png
+
+[All Done] ROI analysis saved to: /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/results/phase1_roi_analysis
+============================================================
+Phase 1 ROI Analysis Completed : 20261218_210902
+Summary CSV                    : /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/results/phase1_roi_analysis/roi_model_summary.csv
+Statistical Tests CSV          : /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/results/phase1_roi_analysis/statistical_tests.csv
+Figures                        : /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/results/phase1_roi_analysis/fig1..fig4_*.png
+============================================================
