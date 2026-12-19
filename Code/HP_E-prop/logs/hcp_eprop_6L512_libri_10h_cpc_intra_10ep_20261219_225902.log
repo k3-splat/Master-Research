@@ -1,0 +1,76 @@
+============================================================
+Slurm Job ID     : 265
+Node             : dnn01
+Started          : 20261219_225902
+VIRTUAL_ENV      : /home/s6326521/Master-Research/.venv
+Python           : /home/s6326521/Master-Research/.venv/bin/python3
+MODEL_ARCH       : 6L512 (layers=6, hidden=512)
+DATA_SUBSET      : 10h (max_train_hours=10.0, dev=2.0h)
+MODEL_TAG        : hcp_6L512_libri_10h
+LIBRI_ROOT       : /home/s6326521/Master-Research/Code/HP_E-prop/data/raw/librispeech/LibriSpeech
+DATA_DIR         : /home/s6326521/Master-Research/Code/HP_E-prop/data/processed/librispeech_10h
+SAVE_PREFIX      : /home/s6326521/Master-Research/Code/HP_E-prop/runs/hcp_eprop_6L512_libri_10h_cpc_intra_10ep_20261219_225902
+ECOG_DIR         : /home/s6326521/Master-Research/Code/comparison_basemodel/data/processed/podcast_ecog_50hz
+AUDIO_WAV        : /home/s6326521/Master-Research/Code/comparison_basemodel/data/processed/podcast_ecog_50hz/podcast_16k.wav
+RIDGE_OUT_DIR    : /home/s6326521/Master-Research/Code/comparison_basemodel/results/phase1_ridge_6L512_libri_10h
+BASE_MERGED_NPZ  : /home/s6326521/Master-Research/Code/comparison_basemodel/results/phase1_ridge_merged_3L1024/encoding_r_per_electrode.npz
+ROI_OUT_DIR      : /home/s6326521/Master-Research/Code/comparison_basemodel/results/phase1_roi_analysis_merged_6L512_libri_10h
+SKIP_TRAIN       : 0 | RUN_ECOG: 1
+Epochs / BS / LR : 10 / 16 / 0.0002 (decay 0.5 every 4ep)
+CPC horizons     : 4,6,8;6,9,12;8,12,16;12,16,20;16,22,28;20,28,36
+CPC neg          : intra=32, guard=4, buf=96 (no_cross_neg)
+Tau mem / alif   : [10.0, 80.0] / [100.0, 500.0] ms
+============================================================
+name, memory.total [MiB], memory.free [MiB]
+NVIDIA RTX PRO 6000 Blackwell Workstation Edition, 97887 MiB, 85755 MiB
+
+=== [Step 1/5] Preprocessing LibriSpeech (10h) ===
+============================================================
+LibriSpeech Preprocessing (TIMIT-Compatible Pickle Format)
+  libri_root      : /home/s6326521/Master-Research/Code/HP_E-prop/data/raw/librispeech/LibriSpeech
+  train_subsets   : ['train-clean-100'] (max_hours=10.0)
+  dev_subsets     : ['dev-clean'] (max_hours=2.0)
+  out_dir         : /home/s6326521/Master-Research/Code/HP_E-prop/data/processed/librispeech_10h
+  cmvn_mode       : utt
+  VAD trim        : top_db=30.0, pad=0.15s
+  chunking        : [6.0s, 8.0s], min_utt=1.5s
+  seed            : 42
+============================================================
+
+=== [1/3] Collecting & Subsetting Speakers ===
+  Train selected: 2864 utts from 26 speakers
+  Dev   selected: 1051 utts from 15 speakers
+
+=== [2/3] Processing Train Split (train/) ===
+  [train]  1000/ 2864 utts | chunks= 1839 | kept=3.31h (13.1s)
+  [train]  2000/ 2864 utts | chunks= 3740 | kept=6.81h (28.5s)
+  [train]  2864/ 2864 utts | chunks= 5403 | kept=9.83h (40.7s)
+  [train] Saving pickle files to /home/s6326521/Master-Research/Code/HP_E-prop/data/processed/librispeech_10h/train ...
+
+=== [3/3] Processing Dev Split (develop/) ===
+  [develop]  1000/ 1051 utts | chunks= 1333 | kept=1.82h (7.5s)
+  [develop]  1051/ 1051 utts | chunks= 1391 | kept=1.89h (7.9s)
+  [develop] Saving pickle files to /home/s6326521/Master-Research/Code/HP_E-prop/data/processed/librispeech_10h/develop ...
+
+============================================================
+[Done in 0.8 min]
+  Train   : 5403 chunks (9.83h, mean=6.55s)
+  Develop : 1391 chunks (1.89h, mean=4.90s)
+  Norm    : /home/s6326521/Master-Research/Code/HP_E-prop/data/processed/librispeech_10h/train_norm_stats.npz
+  Meta    : /home/s6326521/Master-Research/Code/HP_E-prop/data/processed/librispeech_10h/preprocess_meta.json
+============================================================
+
+=== [Step 2/5] Stage-1 Training: 6L512 HCP E-prop on LibriSpeech (10h) ===
+Initializing 6-layer HCP E-prop on cuda | loss=cpc(target=hierarchical, horizons=((4, 6, 8), (6, 9, 12), (8, 12, 16), (12, 16, 20), (16, 22, 28), (20, 28, 36)), tau=0.1, neg_intra=32, guard=4, buf=96, cross_neg=False, static_only=False) | mode=symmetric(B=W_top^T) | w_bottom=trainable | w_top_init=1 | feature=fbank (dim=123, scale=1) | sizes=(512, 512, 512, 512, 512, 512) | rec_sparsity=0.9 | alif_ratios=[0.5, 0.56, 0.62, 0.68, 0.74, 0.8] | tau_mem=[10.0, 15.2, 23.0, 34.8, 52.8, 80.0] | tau_alif=[100.0, 138.0, 190.4, 262.7, 362.4, 500.0] | tau_r=[2.0, 2.0, 2.0, 2.0, 2.0, 2.0] | tau_d=[5.0, 5.0, 5.0, 5.0, 5.0, 5.0] | update=10ms | batch_size=16 | lr=0.0002, c_reg=10.0, f_target=30.0Hz | save_dir=/home/s6326521/Master-Research/Code/HP_E-prop/runs/hcp_eprop_6L512_libri_10h_cpc_intra_10ep_20261219_225902_20261219_225952
+Traceback (most recent call last):
+  File "/home/s6326521/Master-Research/Code/HP_E-prop/src_cpc/train.py", line 542, in <module>
+    train_timit(config)
+  File "/home/s6326521/Master-Research/Code/HP_E-prop/src_cpc/train.py", line 198, in train_timit
+    train_loader, dev_loader, _test_loader = build_timit_dataloaders(
+                                             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/s6326521/Master-Research/Code/HP_E-prop/src_cpc/dataset.py", line 205, in build_timit_dataloaders
+    test_set = TimitDataset(
+               ^^^^^^^^^^^^^
+  File "/home/s6326521/Master-Research/Code/HP_E-prop/src_cpc/dataset.py", line 89, in __init__
+    raise FileNotFoundError(f"Split directory not found: '{split_dir}'")
+FileNotFoundError: Split directory not found: '/home/s6326521/Master-Research/Code/HP_E-prop/data/processed/librispeech_10h/test'
