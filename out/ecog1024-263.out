@@ -1,0 +1,122 @@
+============================================================
+Slurm Job ID : 263
+Node         : dnn01.katsurada-lab.internal
+Started      : 20261219_183505
+Work dir     : /home/s6326521/Master-Research/Code/comparison_basemodel
+VIRTUAL_ENV  : /home/s6326521/Master-Research/.venv
+Python       : /home/s6326521/Master-Research/.venv/bin/python3
+BIDS dir     : /home/s6326521/Master-Research/ds005574-1.0.3
+RUN_SSL      : 0
+Ridge out    : /home/s6326521/Master-Research/Code/comparison_basemodel/results/phase1_ridge_3L1024
+ROI out      : /home/s6326521/Master-Research/Code/comparison_basemodel/results/phase1_roi_analysis_3L1024
+============================================================
+name, memory.total [MiB], memory.free [MiB]
+NVIDIA RTX PRO 6000 Blackwell Workstation Edition, 97887 MiB, 85755 MiB
+
+=== [Step 0/4] Preparing Podcast ECoG (50 Hz) & Audio (16 kHz) ===
+=== [1/2] Preparing 16 kHz Mono Audio ===
+/home/s6326521/Master-Research/Code/comparison_basemodel/src/prepare_podcast_ecog.py:55: WavFileWarning: Chunk (non-data) not understood, skipping it.
+  orig_sr, data = wavfile.read(real_wav)
+  Audio: 44100Hz (2ch, 1800.00s) -> 16000Hz mono (28800000 samples, 1800.00s)
+
+=== [2/2] Preparing High-Gamma ECoG (50.0 Hz) for 9 subjects ===
+  [sub-01] orig=512.0Hz (1800.00s, diff=+0.00s) | ch: 99/99 (MNI:99, bad:0) | saved: (90000, 99)
+  [sub-02] orig=512.0Hz (1800.00s, diff=+0.00s) | ch: 90/90 (MNI:90, bad:8) | saved: (90000, 90)
+  [sub-03] orig=512.0Hz (1800.00s, diff=+0.00s) | ch: 235/235 (MNI:235, bad:0) | saved: (90000, 235)
+  [sub-04] orig=512.0Hz (1800.00s, diff=+0.00s) | ch: 143/143 (MNI:143, bad:25) | saved: (90000, 143)
+  [sub-05] orig=512.0Hz (1800.00s, diff=+0.00s) | ch: 159/159 (MNI:159, bad:0) | saved: (90000, 159)
+  [sub-06] orig=512.0Hz (1800.00s, diff=+0.00s) | ch: 166/166 (MNI:166, bad:0) | saved: (90000, 166)
+  [sub-07] orig=512.0Hz (1800.00s, diff=+0.00s) | ch: 116/116 (MNI:116, bad:0) | saved: (90000, 116)
+  [sub-08] orig=512.0Hz (1800.00s, diff=+0.00s) | ch: 72/72 (MNI:72, bad:0) | saved: (90000, 72)
+  [sub-09] orig=512.0Hz (1800.00s, diff=+0.00s) | ch: 188/188 (MNI:188, bad:10) | saved: (90000, 188)
+
+[Done] Total kept channels across 9 subjects: 1268
+       Summary saved to: /home/s6326521/Master-Research/Code/comparison_basemodel/data/processed/podcast_ecog_50hz/dataset_summary.json
+
+=== [Step 1/4] Extracting HCP E-prop Features ===
+  -> Extracting hcp_3L1024 (Trained & Untrained)...
+=== [1/3] Extracting TIMIT-identical 123-dim fbank (100 Hz -> 50 Hz) ===
+  Saved fbank: /home/s6326521/Master-Research/Code/comparison_basemodel/data/features_50hz/fbank_50hz.h5 | shape=(90000, 123) | norm=podcast
+
+=== [2/3] Extracting Trained HCP E-prop (hcp_3L1024) at 50 Hz ===
+    windows 012/090 (29.0s)
+    windows 024/090 (56.9s)
+    windows 036/090 (84.9s)
+    windows 048/090 (112.9s)
+    windows 060/090 (140.9s)
+    windows 072/090 (168.9s)
+    windows 084/090 (196.8s)
+    windows 090/090 (215.5s)
+  Saved Trained: /home/s6326521/Master-Research/Code/comparison_basemodel/data/features_50hz/hcp_3L1024_50hz.h5 | FR={'fr_l1_hz': 31.696606987847222, 'fr_l2_hz': 27.113492838541667, 'fr_l3_hz': 23.68777126736111}
+  Saved Trained Spikes: /home/s6326521/Master-Research/Code/comparison_basemodel/data/features_50hz/hcp_3L1024_spikes_50hz.h5
+
+=== [3/3] Extracting Untrained HCP E-prop (hcp_3L1024_untrained) at 50 Hz ===
+    windows 012/090 (27.8s)
+    windows 024/090 (55.6s)
+    windows 036/090 (83.4s)
+    windows 048/090 (111.3s)
+    windows 060/090 (139.2s)
+    windows 072/090 (167.1s)
+    windows 084/090 (195.0s)
+    windows 090/090 (213.5s)
+  Saved Untrained: /home/s6326521/Master-Research/Code/comparison_basemodel/data/features_50hz/hcp_3L1024_untrained_50hz.h5 | FR={'fr_l1_hz': 71.98782335069444, 'fr_l2_hz': 30.628339843750002, 'fr_l3_hz': 19.925302734375002}
+
+[Done] Metadata saved to: /home/s6326521/Master-Research/Code/comparison_basemodel/data/features_50hz/hcp_3L1024_extract_meta.json
+  -> Extracting hcp_3L512 (Trained & Untrained)...
+=== [1/3] Extracting TIMIT-identical 123-dim fbank (100 Hz -> 50 Hz) ===
+  Saved fbank: /home/s6326521/Master-Research/Code/comparison_basemodel/data/features_50hz/fbank_50hz.h5 | shape=(90000, 123) | norm=podcast
+
+=== [2/3] Extracting Trained HCP E-prop (hcp_3L512) at 50 Hz ===
+    windows 024/090 (28.4s)
+    windows 048/090 (55.9s)
+    windows 072/090 (83.4s)
+    windows 090/090 (111.0s)
+  Saved Trained: /home/s6326521/Master-Research/Code/comparison_basemodel/data/features_50hz/hcp_3L512_50hz.h5 | FR={'fr_l1_hz': 38.28500217013889, 'fr_l2_hz': 29.573526475694443, 'fr_l3_hz': 24.765731336805555}
+  Saved Trained Spikes: /home/s6326521/Master-Research/Code/comparison_basemodel/data/features_50hz/hcp_3L512_spikes_50hz.h5
+
+=== [3/3] Extracting Untrained HCP E-prop (hcp_3L512_untrained) at 50 Hz ===
+    windows 024/090 (27.5s)
+    windows 048/090 (54.8s)
+    windows 072/090 (82.1s)
+    windows 090/090 (109.4s)
+  Saved Untrained: /home/s6326521/Master-Research/Code/comparison_basemodel/data/features_50hz/hcp_3L512_untrained_50hz.h5 | FR={'fr_l1_hz': 71.3948025173611, 'fr_l2_hz': 32.96888237847222, 'fr_l3_hz': 19.83414496527778}
+
+[Done] Metadata saved to: /home/s6326521/Master-Research/Code/comparison_basemodel/data/features_50hz/hcp_3L512_extract_meta.json
+
+=== [Step 2/4] Skipping Public SSL extraction (RUN_SSL=0) ===
+
+=== [Step 3/4] Running Time-Lagged Ridge Encoding (10-fold Block CV) ===
+Feature files (5):
+  - /home/s6326521/Master-Research/Code/comparison_basemodel/data/features_50hz/fbank_50hz.h5
+  - /home/s6326521/Master-Research/Code/comparison_basemodel/data/features_50hz/hcp_3L1024_50hz.h5
+  - /home/s6326521/Master-Research/Code/comparison_basemodel/data/features_50hz/hcp_3L1024_untrained_50hz.h5
+  - /home/s6326521/Master-Research/Code/comparison_basemodel/data/features_50hz/hcp_3L512_50hz.h5
+  - /home/s6326521/Master-Research/Code/comparison_basemodel/data/features_50hz/hcp_3L512_untrained_50hz.h5
+=== [1/3] Loading 50 Hz High-Gamma ECoG across all subjects ===
+  Loaded ECoG: shape=(90000, 1268) across 9 subjects
+  Lags (11): [-500.0, -400.0, -300.0, -200.0, -100.0, 0.0, 100.0, 200.0, 300.0, 400.0, 500.0] ms
+  CV: 10-fold contiguous block | guard=5.0s (250 frames) | inner=3-fold
+  Alphas (13): 10^1.0 .. 10^7.0
+
+=== [2/3] Running Ridge Encoding on 5 feature files ===
+
+--- Model: fbank (1 layers) ---
+  fbank                  | layer_00  (P= 1353) | mean_r=0.0338 | top10%=0.2011 | max=0.4104 | r>0.1: 126 (14.4s)
+
+--- Model: hcp_3L1024 (4 layers) ---
+  hcp_3L1024             | layer_01  (P=11264) | mean_r=0.0360 | top10%=0.2239 | max=0.4621 | r>0.1: 145 (195.1s)
+  hcp_3L1024             | layer_02  (P=11264) | mean_r=0.0360 | top10%=0.2246 | max=0.4602 | r>0.1: 147 (195.2s)
+  hcp_3L1024             | layer_03  (P=11264) | mean_r=0.0376 | top10%=0.2259 | max=0.4622 | r>0.1: 150 (195.6s)
+Traceback (most recent call last):
+  File "/home/s6326521/Master-Research/Code/comparison_basemodel/src/run_ridge_encoding.py", line 487, in <module>
+    main()
+  File "/home/s6326521/Master-Research/Code/comparison_basemodel/src/run_ridge_encoding.py", line 406, in main
+    r_mean, _r_folds = evaluate_single_layer_ridge_cv(
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/s6326521/Master-Research/.venv/lib/python3.12/site-packages/torch/utils/_contextlib.py", line 124, in decorate_context
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/home/s6326521/Master-Research/Code/comparison_basemodel/src/run_ridge_encoding.py", line 280, in evaluate_single_layer_ridge_cv
+    eig_in, Q_in = torch.linalg.eigh(XtX_in)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+torch._C._LinAlgError: cusolver error: CUSOLVER_STATUS_INVALID_VALUE, when calling `cusolverDnXsyevd_bufferSize( handle, params, jobz, uplo, n, CUDA_R_32F, reinterpret_cast<const void*>(A), lda, CUDA_R_32F, reinterpret_cast<const void*>(W), CUDA_R_32F, workspaceInBytesOnDevice, workspaceInBytesOnHost)`. This error may appear if the input matrix contains NaN. If you keep seeing this error, you may use `torch.backends.cuda.preferred_linalg_library()` to try linear algebra operators with other supported backends. See https://pytorch.org/docs/stable/backends.html#torch.backends.cuda.preferred_linalg_library
