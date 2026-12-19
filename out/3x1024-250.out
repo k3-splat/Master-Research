@@ -1,0 +1,343 @@
+Job ID     : 250
+Node       : dnn01.katsurada-lab.internal
+Working dir: /home/s6326521/Master-Research
+=== [1/4] Stage-1 Training: 3L1024 HCP E-prop (intra-only neg=32, buf=96, guard=4, horizons=4,6,8;6,9,12;8,12,16, 10 epochs) ===
+Initializing 3-layer HCP E-prop on cuda | loss=cpc(target=hierarchical, horizons=((4, 6, 8), (6, 9, 12), (8, 12, 16)), tau=0.1, neg_intra=32, guard=4, buf=96, cross_neg=False, static_only=False) | mode=symmetric(B=W_top^T) | w_bottom=trainable | w_top_init=0.1 | feature=fbank (dim=123, scale=1) | sizes=(1024, 1024, 1024) | rec_sparsity=0.9 | alif_ratios=[0.5, 0.65, 0.8] | tau_mem=[10.0, 20.0, 40.0] | tau_alif=[100.0, 173.2, 300.0] | tau_r=[2.0, 2.0, 2.0] | tau_d=[5.0, 5.0, 5.0] | update=100ms | batch_size=16 | lr=0.0002, c_reg=10.0, f_target=30.0Hz | save_dir=Code/HP_E-prop/runs/hcp_eprop_3L1024_cpc_intra_h468_6912_81216_10ep_20261217_234844
+  Epoch 01 [0050/0231] (48.01s/b) | E0:1.5732 | E1:1.5621 | E2:2.3015 | Acc(L1:59.4%, L2:57.4%, L3:38.9%) | Reg:0.98684 | FR[Hz](L1:36.2, L2:26.3, L3:20.6)
+  Epoch 01 [0100/0231] (49.06s/b) | E0:1.3699 | E1:1.2955 | E2:1.8978 | Acc(L1:63.8%, L2:63.9%, L3:48.3%) | Reg:0.95336 | FR[Hz](L1:33.8, L2:26.0, L3:21.2)
+  Epoch 01 [0150/0231] (49.36s/b) | E0:1.3049 | E1:1.2160 | E2:1.9282 | Acc(L1:65.6%, L2:66.4%, L3:47.8%) | Reg:0.85628 | FR[Hz](L1:32.3, L2:26.2, L3:22.1)
+  Epoch 01 [0200/0231] (49.41s/b) | E0:1.2772 | E1:1.1910 | E2:1.7276 | Acc(L1:66.4%, L2:67.5%, L3:52.9%) | Reg:1.07430 | FR[Hz](L1:32.0, L2:26.1, L3:23.0)
+  Epoch 01 [0231/0231] (49.47s/b) | E0:1.1795 | E1:1.1637 | E2:1.7414 | Acc(L1:68.5%, L2:67.8%, L3:52.8%) | Reg:0.85491 | FR[Hz](L1:31.5, L2:25.0, L3:20.4)
+Epoch 01/10 (191.2 min) | Train E0:1.4889, E1:1.4325, E2:2.0753, Acc(L1:60.7%, L2:60.8%, L3:44.1%), Reg:0.98578, FR[Hz](L1:35.4, L2:26.1, L3:21.7) | Dev E0:1.1309, E1:1.0916, E2:1.6215, Acc(L1:69.6%, L2:69.6%, L3:55.4%) [BEST]
+  Epoch 02 [0050/0231] (49.64s/b) | E0:1.0809 | E1:1.0081 | E2:1.4969 | Acc(L1:71.2%, L2:71.6%, L3:58.9%) | Reg:0.87861 | FR[Hz](L1:31.3, L2:25.2, L3:21.6)
+  Epoch 02 [0100/0231] (49.58s/b) | E0:1.0688 | E1:0.9781 | E2:1.5823 | Acc(L1:71.4%, L2:72.8%, L3:56.7%) | Reg:0.84773 | FR[Hz](L1:30.7, L2:25.5, L3:21.8)
+  Epoch 02 [0150/0231] (49.74s/b) | E0:1.1064 | E1:1.0480 | E2:1.6180 | Acc(L1:70.5%, L2:70.9%, L3:55.6%) | Reg:0.87166 | FR[Hz](L1:30.1, L2:24.3, L3:21.8)
+  Epoch 02 [0200/0231] (49.70s/b) | E0:1.1380 | E1:1.0694 | E2:1.6114 | Acc(L1:69.9%, L2:70.3%, L3:55.7%) | Reg:0.99796 | FR[Hz](L1:29.9, L2:24.9, L3:21.6)
+  Epoch 02 [0231/0231] (49.63s/b) | E0:1.0810 | E1:1.0240 | E2:1.5479 | Acc(L1:70.7%, L2:71.6%, L3:57.5%) | Reg:0.84585 | FR[Hz](L1:29.6, L2:24.4, L3:21.6)
+Epoch 02/10 (191.9 min) | Train E0:1.1135, E1:1.0379, E2:1.5755, Acc(L1:70.2%, L2:71.0%, L3:56.6%), Reg:0.87407, FR[Hz](L1:30.4, L2:25.2, L3:21.8) | Dev E0:1.1579, E1:1.0627, E2:1.5861, Acc(L1:69.2%, L2:70.6%, L3:57.2%) [BEST]
+  Epoch 03 [0050/0231] (49.40s/b) | E0:0.9802 | E1:0.8421 | E2:1.2341 | Acc(L1:73.9%, L2:76.9%, L3:66.2%) | Reg:0.87055 | FR[Hz](L1:28.8, L2:24.6, L3:21.6)
+  Epoch 03 [0100/0231] (50.05s/b) | E0:1.0366 | E1:0.9066 | E2:1.3631 | Acc(L1:72.0%, L2:74.6%, L3:62.0%) | Reg:0.78528 | FR[Hz](L1:28.9, L2:25.2, L3:21.7)
+  Epoch 03 [0150/0231] (49.79s/b) | E0:1.0028 | E1:0.9736 | E2:1.4486 | Acc(L1:73.5%, L2:73.2%, L3:60.3%) | Reg:0.94430 | FR[Hz](L1:28.2, L2:24.8, L3:21.8)
+  Epoch 03 [0200/0231] (49.82s/b) | E0:1.0227 | E1:0.8646 | E2:1.2723 | Acc(L1:72.0%, L2:75.6%, L3:65.2%) | Reg:0.84861 | FR[Hz](L1:28.8, L2:24.2, L3:20.7)
+  Epoch 03 [0231/0231] (49.65s/b) | E0:0.9232 | E1:0.8845 | E2:1.3113 | Acc(L1:75.6%, L2:75.4%, L3:63.6%) | Reg:0.81634 | FR[Hz](L1:28.1, L2:24.7, L3:21.5)
+Epoch 03/10 (191.9 min) | Train E0:1.0028, E1:0.9082, E2:1.3775, Acc(L1:73.0%, L2:74.6%, L3:61.8%), Reg:0.85812, FR[Hz](L1:29.3, L2:24.8, L3:21.5) | Dev E0:1.0128, E1:0.9189, E2:1.3564, Acc(L1:72.8%, L2:74.0%, L3:62.3%) [BEST]
+  Epoch 04 [0050/0231] (49.70s/b) | E0:0.9533 | E1:0.8114 | E2:1.1892 | Acc(L1:73.8%, L2:77.5%, L3:67.3%) | Reg:0.79478 | FR[Hz](L1:29.2, L2:25.0, L3:21.7)
+  Epoch 04 [0100/0231] (49.69s/b) | E0:0.8068 | E1:0.7250 | E2:1.1684 | Acc(L1:78.6%, L2:79.9%, L3:67.5%) | Reg:0.80532 | FR[Hz](L1:28.5, L2:24.8, L3:21.9)
+  Epoch 04 [0150/0231] (49.65s/b) | E0:0.9276 | E1:0.8195 | E2:1.2272 | Acc(L1:75.1%, L2:76.6%, L3:65.9%) | Reg:0.87065 | FR[Hz](L1:28.9, L2:24.4, L3:20.8)
+  Epoch 04 [0200/0231] (49.36s/b) | E0:0.8868 | E1:0.7936 | E2:1.2391 | Acc(L1:75.7%, L2:77.2%, L3:65.1%) | Reg:0.79309 | FR[Hz](L1:28.9, L2:24.3, L3:21.3)
+  Epoch 04 [0231/0231] (49.21s/b) | E0:0.9155 | E1:0.7748 | E2:1.1573 | Acc(L1:75.7%, L2:78.1%, L3:67.6%) | Reg:0.83116 | FR[Hz](L1:28.2, L2:24.8, L3:21.3)
+Epoch 04/10 (190.2 min) | Train E0:0.9348, E1:0.8330, E2:1.2647, Acc(L1:74.8%, L2:76.6%, L3:64.8%), Reg:0.84533, FR[Hz](L1:28.6, L2:24.6, L3:21.2) | Dev E0:0.9179, E1:0.8335, E2:1.2199, Acc(L1:75.0%, L2:76.3%, L3:65.8%) [BEST]
+  Epoch 05 [0050/0231] (48.93s/b) | E0:0.8869 | E1:0.7633 | E2:1.1757 | Acc(L1:75.9%, L2:78.3%, L3:66.7%) | Reg:0.82770 | FR[Hz](L1:28.4, L2:24.7, L3:20.8)
+  Epoch 05 [0100/0231] (48.78s/b) | E0:0.9490 | E1:0.8542 | E2:1.2870 | Acc(L1:74.4%, L2:75.9%, L3:64.2%) | Reg:0.79808 | FR[Hz](L1:28.1, L2:24.6, L3:21.5)
+  Epoch 05 [0150/0231] (49.35s/b) | E0:0.8977 | E1:0.7864 | E2:1.2646 | Acc(L1:76.4%, L2:77.8%, L3:64.9%) | Reg:0.84408 | FR[Hz](L1:28.4, L2:24.7, L3:21.5)
+  Epoch 05 [0200/0231] (49.46s/b) | E0:0.8286 | E1:0.7587 | E2:1.1228 | Acc(L1:77.6%, L2:78.9%, L3:69.1%) | Reg:0.80431 | FR[Hz](L1:28.3, L2:24.7, L3:21.8)
+  Epoch 05 [0231/0231] (49.52s/b) | E0:0.7731 | E1:0.7094 | E2:1.1065 | Acc(L1:79.0%, L2:79.9%, L3:69.3%) | Reg:0.86968 | FR[Hz](L1:28.2, L2:24.8, L3:21.4)
+Epoch 05/10 (191.4 min) | Train E0:0.8910, E1:0.7842, E2:1.1893, Acc(L1:75.9%, L2:78.0%, L3:66.9%), Reg:0.83938, FR[Hz](L1:28.3, L2:24.6, L3:21.3) | Dev E0:0.8626, E1:0.8092, E2:1.1705, Acc(L1:76.8%, L2:77.0%, L3:67.2%) [BEST]
+[LR Decay] Epoch 06 -> lr=0.0001
+  Epoch 06 [0050/0231] (50.46s/b) | E0:0.8159 | E1:0.6837 | E2:1.0007 | Acc(L1:77.3%, L2:80.5%, L3:71.6%) | Reg:0.81679 | FR[Hz](L1:28.5, L2:25.7, L3:22.6)
+  Epoch 06 [0100/0231] (50.21s/b) | E0:0.8424 | E1:0.7006 | E2:1.0213 | Acc(L1:77.8%, L2:80.9%, L3:71.9%) | Reg:0.77997 | FR[Hz](L1:28.2, L2:25.7, L3:23.0)
+  Epoch 06 [0150/0231] (49.82s/b) | E0:0.7581 | E1:0.6209 | E2:0.9234 | Acc(L1:79.6%, L2:82.7%, L3:74.1%) | Reg:0.78180 | FR[Hz](L1:28.6, L2:26.1, L3:23.7)
+  Epoch 06 [0200/0231] (49.68s/b) | E0:0.7846 | E1:0.6672 | E2:0.9614 | Acc(L1:78.9%, L2:81.4%, L3:73.1%) | Reg:0.83056 | FR[Hz](L1:28.3, L2:25.7, L3:23.2)
+  Epoch 06 [0231/0231] (49.35s/b) | E0:0.7594 | E1:0.6826 | E2:1.0292 | Acc(L1:79.4%, L2:81.0%, L3:71.2%) | Reg:0.78997 | FR[Hz](L1:28.4, L2:26.1, L3:23.4)
+Epoch 06/10 (190.8 min) | Train E0:0.8064, E1:0.6804, E2:1.0039, Acc(L1:78.1%, L2:80.9%, L3:71.9%), Reg:0.80331, FR[Hz](L1:28.4, L2:25.8, L3:23.0) | Dev E0:0.7967, E1:0.7364, E2:1.0441, Acc(L1:78.4%, L2:79.1%, L3:70.7%) [BEST]
+  Epoch 07 [0050/0231] (50.22s/b) | E0:0.7312 | E1:0.6258 | E2:0.9214 | Acc(L1:80.3%, L2:82.7%, L3:73.9%) | Reg:0.76610 | FR[Hz](L1:29.0, L2:26.3, L3:23.6)
+  Epoch 07 [0100/0231] (49.06s/b) | E0:0.7912 | E1:0.6183 | E2:0.9120 | Acc(L1:78.3%, L2:82.6%, L3:74.1%) | Reg:0.75677 | FR[Hz](L1:28.7, L2:26.4, L3:23.8)
+  Epoch 07 [0150/0231] (49.27s/b) | E0:0.8557 | E1:0.7056 | E2:0.9651 | Acc(L1:76.8%, L2:79.8%, L3:73.3%) | Reg:0.75580 | FR[Hz](L1:28.0, L2:26.2, L3:23.5)
+  Epoch 07 [0200/0231] (49.36s/b) | E0:0.7850 | E1:0.6598 | E2:0.9898 | Acc(L1:79.1%, L2:81.7%, L3:72.3%) | Reg:0.76269 | FR[Hz](L1:29.0, L2:26.5, L3:23.8)
+  Epoch 07 [0231/0231] (49.40s/b) | E0:0.8846 | E1:0.7078 | E2:1.0267 | Acc(L1:76.2%, L2:79.9%, L3:70.8%) | Reg:0.72194 | FR[Hz](L1:29.4, L2:26.4, L3:23.7)
+Epoch 07/10 (191.0 min) | Train E0:0.7874, E1:0.6580, E2:0.9659, Acc(L1:78.6%, L2:81.6%, L3:73.0%), Reg:0.78749, FR[Hz](L1:28.8, L2:26.3, L3:23.6) | Dev E0:0.8191, E1:0.7499, E2:1.0681, Acc(L1:77.8%, L2:78.9%, L3:70.3%)
+  Epoch 08 [0050/0231] (48.13s/b) | E0:0.7659 | E1:0.6301 | E2:0.8911 | Acc(L1:79.5%, L2:82.1%, L3:75.0%) | Reg:0.74879 | FR[Hz](L1:28.4, L2:26.5, L3:23.8)
+  Epoch 08 [0100/0231] (48.98s/b) | E0:0.7817 | E1:0.6523 | E2:0.9414 | Acc(L1:78.8%, L2:82.3%, L3:74.2%) | Reg:0.77110 | FR[Hz](L1:29.2, L2:26.6, L3:23.7)
+  Epoch 08 [0150/0231] (49.07s/b) | E0:0.7625 | E1:0.6333 | E2:0.9697 | Acc(L1:79.0%, L2:81.9%, L3:73.1%) | Reg:0.77390 | FR[Hz](L1:29.0, L2:26.5, L3:24.0)
+  Epoch 08 [0200/0231] (49.43s/b) | E0:0.7836 | E1:0.6584 | E2:0.9175 | Acc(L1:78.5%, L2:81.4%, L3:74.1%) | Reg:0.74892 | FR[Hz](L1:28.8, L2:26.2, L3:23.8)
+  Epoch 08 [0231/0231] (49.44s/b) | E0:0.8131 | E1:0.6787 | E2:0.9712 | Acc(L1:77.6%, L2:80.9%, L3:72.5%) | Reg:0.75660 | FR[Hz](L1:28.6, L2:26.2, L3:23.9)
+Epoch 08/10 (191.1 min) | Train E0:0.7735, E1:0.6391, E2:0.9381, Acc(L1:79.0%, L2:82.1%, L3:73.8%), Reg:0.77919, FR[Hz](L1:28.8, L2:26.5, L3:23.9) | Dev E0:0.7909, E1:0.7176, E2:1.0255, Acc(L1:78.6%, L2:79.7%, L3:71.2%) [BEST]
+  Epoch 09 [0050/0231] (48.97s/b) | E0:0.8588 | E1:0.6967 | E2:0.9965 | Acc(L1:76.8%, L2:80.5%, L3:72.0%) | Reg:0.77984 | FR[Hz](L1:28.9, L2:26.5, L3:23.7)
+  Epoch 09 [0100/0231] (49.01s/b) | E0:0.7648 | E1:0.5955 | E2:0.8593 | Acc(L1:79.6%, L2:83.1%, L3:76.3%) | Reg:0.75600 | FR[Hz](L1:28.8, L2:26.7, L3:24.4)
+  Epoch 09 [0150/0231] (49.37s/b) | E0:0.8100 | E1:0.6777 | E2:0.9418 | Acc(L1:77.6%, L2:81.1%, L3:73.7%) | Reg:0.76390 | FR[Hz](L1:29.5, L2:26.5, L3:24.0)
+  Epoch 09 [0200/0231] (49.43s/b) | E0:0.8132 | E1:0.7278 | E2:1.0795 | Acc(L1:77.8%, L2:79.7%, L3:70.1%) | Reg:0.71117 | FR[Hz](L1:29.7, L2:26.7, L3:23.9)
+  Epoch 09 [0231/0231] (49.57s/b) | E0:0.7583 | E1:0.6381 | E2:0.9084 | Acc(L1:79.6%, L2:82.2%, L3:74.5%) | Reg:0.75135 | FR[Hz](L1:28.7, L2:26.5, L3:24.0)
+Epoch 09/10 (191.6 min) | Train E0:0.7613, E1:0.6335, E2:0.9256, Acc(L1:79.3%, L2:82.3%, L3:74.1%), Reg:0.77666, FR[Hz](L1:28.9, L2:26.6, L3:24.0) | Dev E0:0.7879, E1:0.7180, E2:1.0122, Acc(L1:78.5%, L2:79.6%, L3:71.6%) [BEST]
+  Epoch 10 [0050/0231] (50.71s/b) | E0:0.7117 | E1:0.6057 | E2:0.8999 | Acc(L1:80.4%, L2:83.2%, L3:75.2%) | Reg:0.73052 | FR[Hz](L1:28.9, L2:26.7, L3:23.7)
+  Epoch 10 [0100/0231] (49.55s/b) | E0:0.7046 | E1:0.6310 | E2:0.9349 | Acc(L1:80.5%, L2:82.7%, L3:74.3%) | Reg:0.75622 | FR[Hz](L1:28.8, L2:26.6, L3:24.0)
+  Epoch 10 [0150/0231] (49.52s/b) | E0:0.6980 | E1:0.6313 | E2:0.9411 | Acc(L1:80.4%, L2:82.4%, L3:73.6%) | Reg:0.71161 | FR[Hz](L1:29.5, L2:26.6, L3:23.6)
+  Epoch 10 [0200/0231] (49.37s/b) | E0:0.7291 | E1:0.6150 | E2:0.9377 | Acc(L1:80.4%, L2:82.5%, L3:73.7%) | Reg:0.83429 | FR[Hz](L1:28.5, L2:26.8, L3:24.2)
+  Epoch 10 [0231/0231] (49.59s/b) | E0:0.7412 | E1:0.6262 | E2:0.8843 | Acc(L1:80.0%, L2:82.4%, L3:75.2%) | Reg:0.77110 | FR[Hz](L1:29.1, L2:26.8, L3:23.9)
+Epoch 10/10 (191.7 min) | Train E0:0.7510, E1:0.6221, E2:0.9069, Acc(L1:79.7%, L2:82.6%, L3:74.6%), Reg:0.77099, FR[Hz](L1:28.9, L2:26.8, L3:24.1) | Dev E0:0.7679, E1:0.7224, E2:1.0199, Acc(L1:79.1%, L2:79.5%, L3:71.4%) [BEST]
+
+Training finished. Best model saved to: Code/HP_E-prop/runs/hcp_eprop_3L1024_cpc_intra_h468_6912_81216_10ep_20261217_234844/best_model.pt
+=== [2/4] Stage-2 CTC Eval: HCP 3L1024 (intra-only, 10ep) [layers=all] Multi-EMA (0.0,0.5,0.85) + MLP512 (in_drop=0.4) + Beam=10 ===
+[Loaded checkpoint] Code/HP_E-prop/runs/hcp_eprop_3L1024_cpc_intra_h468_6912_81216_10ep_20261217_234844/best_model.pt (epoch=10)
+
+=== Extracting representations (layers=all, rep_type=z_bar_bar, frame_pool=last, zero_w_top=False) ===
+  [Extract train  ] 0050/0231 batches (94.7s)
+  [Extract train  ] 0100/0231 batches (186.7s)
+  [Extract train  ] 0150/0231 batches (287.0s)
+  [Extract train  ] 0200/0231 batches (385.2s)
+  [Extract train  ] 0231/0231 batches (440.8s)
+  [Extract develop] 0025/0025 batches (49.6s)
+  [Extract test   ] 0012/0012 batches (23.5s)
+[Saved feature cache] Code/HP_E-prop/runs/hcp_eprop_3L1024_cpc_intra_h468_6912_81216_10ep_20261217_234844/cache_best_all_zbarbar_last.pt
+[Applying temporal EMA smoothing to representations (decays=[0.0, 0.5, 0.85])]
+  [EMA finished in 132.0s]
+Representation dim: 9216 | Output classes: 62 (61 phonemes + blank=61) | in_drop=0.4, drop=0.3, wd=0.005, spec_t=0.5, spec_f=0.3, beam=10
+
+=== Training CTC Readout (mlp, dim=9216->62) ===
+  Epoch 001/080 (61.2s, lr=3.00e-03) | Train Loss: 3.8940 | Dev Loss: 2.9921 | Dev PER(39): 97.39% [BEST]
+  Epoch 002/080 (60.7s, lr=3.00e-03) | Train Loss: 2.4638 | Dev Loss: 2.1238 | Dev PER(39): 88.22% [BEST]
+  Epoch 003/080 (61.1s, lr=3.00e-03) | Train Loss: 1.9832 | Dev Loss: 1.8248 | Dev PER(39): 73.65% [BEST]
+  Epoch 004/080 (60.9s, lr=3.00e-03) | Train Loss: 1.7721 | Dev Loss: 1.6611 | Dev PER(39): 63.15% [BEST]
+  Epoch 005/080 (60.7s, lr=3.00e-03) | Train Loss: 1.6469 | Dev Loss: 1.5688 | Dev PER(39): 55.75% [BEST]
+  Epoch 006/080 (61.2s, lr=3.00e-03) | Train Loss: 1.5679 | Dev Loss: 1.5089 | Dev PER(39): 51.28% [BEST]
+  Epoch 007/080 (61.2s, lr=3.00e-03) | Train Loss: 1.4976 | Dev Loss: 1.4613 | Dev PER(39): 47.75% [BEST]
+  Epoch 008/080 (60.9s, lr=3.00e-03) | Train Loss: 1.4403 | Dev Loss: 1.4480 | Dev PER(39): 47.29% [BEST]
+  Epoch 009/080 (61.0s, lr=3.00e-03) | Train Loss: 1.3938 | Dev Loss: 1.4082 | Dev PER(39): 43.04% [BEST]
+  Epoch 010/080 (61.1s, lr=3.00e-03) | Train Loss: 1.3543 | Dev Loss: 1.4219 | Dev PER(39): 46.15%
+  Epoch 011/080 (61.0s, lr=3.00e-03) | Train Loss: 1.3142 | Dev Loss: 1.3714 | Dev PER(39): 42.19% [BEST]
+  Epoch 012/080 (61.0s, lr=3.00e-03) | Train Loss: 1.2805 | Dev Loss: 1.3587 | Dev PER(39): 40.66% [BEST]
+  Epoch 013/080 (60.8s, lr=3.00e-03) | Train Loss: 1.2439 | Dev Loss: 1.3509 | Dev PER(39): 39.85% [BEST]
+  Epoch 014/080 (61.2s, lr=3.00e-03) | Train Loss: 1.2203 | Dev Loss: 1.3887 | Dev PER(39): 42.15%
+  Epoch 015/080 (61.3s, lr=3.00e-03) | Train Loss: 1.1953 | Dev Loss: 1.3318 | Dev PER(39): 37.09% [BEST]
+  Epoch 016/080 (61.0s, lr=3.00e-03) | Train Loss: 1.1650 | Dev Loss: 1.3478 | Dev PER(39): 38.04%
+  Epoch 017/080 (61.4s, lr=3.00e-03) | Train Loss: 1.1463 | Dev Loss: 1.3507 | Dev PER(39): 36.30% [BEST]
+  Epoch 018/080 (61.4s, lr=3.00e-03) | Train Loss: 1.1192 | Dev Loss: 1.3319 | Dev PER(39): 36.99%
+  Epoch 019/080 (61.0s, lr=3.00e-03) | Train Loss: 1.0972 | Dev Loss: 1.3354 | Dev PER(39): 38.17%
+  Epoch 020/080 (61.3s, lr=3.00e-03) | Train Loss: 1.0719 | Dev Loss: 1.3396 | Dev PER(39): 37.20%
+  Epoch 021/080 (61.1s, lr=3.00e-03) | Train Loss: 1.0582 | Dev Loss: 1.3373 | Dev PER(39): 35.71% [BEST]
+  Epoch 022/080 (61.0s, lr=3.00e-03) | Train Loss: 1.0396 | Dev Loss: 1.3444 | Dev PER(39): 35.89%
+  Epoch 023/080 (61.0s, lr=3.00e-03) | Train Loss: 1.0154 | Dev Loss: 1.3341 | Dev PER(39): 35.90%
+  Epoch 024/080 (61.0s, lr=3.00e-03) | Train Loss: 1.0000 | Dev Loss: 1.3491 | Dev PER(39): 35.46% [BEST]
+  Epoch 025/080 (61.2s, lr=3.00e-03) | Train Loss: 0.9905 | Dev Loss: 1.3532 | Dev PER(39): 34.17% [BEST]
+  Epoch 026/080 (61.3s, lr=3.00e-03) | Train Loss: 0.9713 | Dev Loss: 1.3434 | Dev PER(39): 33.67% [BEST]
+  Epoch 027/080 (61.4s, lr=3.00e-03) | Train Loss: 0.9515 | Dev Loss: 1.3540 | Dev PER(39): 34.94%
+  Epoch 028/080 (61.1s, lr=3.00e-03) | Train Loss: 0.9393 | Dev Loss: 1.3797 | Dev PER(39): 35.96%
+  Epoch 029/080 (61.4s, lr=3.00e-03) | Train Loss: 0.9237 | Dev Loss: 1.3696 | Dev PER(39): 33.98%
+  Epoch 030/080 (60.9s, lr=3.00e-03) | Train Loss: 0.9082 | Dev Loss: 1.3717 | Dev PER(39): 33.38% [BEST]
+  Epoch 031/080 (60.9s, lr=3.00e-03) | Train Loss: 0.8989 | Dev Loss: 1.3815 | Dev PER(39): 35.52%
+  Epoch 032/080 (61.4s, lr=3.00e-03) | Train Loss: 0.8895 | Dev Loss: 1.3668 | Dev PER(39): 34.44%
+  Epoch 033/080 (61.4s, lr=3.00e-03) | Train Loss: 0.8772 | Dev Loss: 1.3882 | Dev PER(39): 34.09%
+  Epoch 034/080 (61.1s, lr=3.00e-03) | Train Loss: 0.8622 | Dev Loss: 1.3596 | Dev PER(39): 33.96%
+  Epoch 035/080 (61.3s, lr=3.00e-03) | Train Loss: 0.8505 | Dev Loss: 1.3922 | Dev PER(39): 33.55%
+  Epoch 036/080 (61.3s, lr=3.00e-03) | Train Loss: 0.8491 | Dev Loss: 1.3930 | Dev PER(39): 34.30%
+  Epoch 037/080 (61.3s, lr=1.50e-03) | Train Loss: 0.7835 | Dev Loss: 1.3753 | Dev PER(39): 32.85% [BEST]
+  Epoch 038/080 (61.2s, lr=1.50e-03) | Train Loss: 0.7616 | Dev Loss: 1.3971 | Dev PER(39): 32.22% [BEST]
+  Epoch 039/080 (61.0s, lr=1.50e-03) | Train Loss: 0.7546 | Dev Loss: 1.3930 | Dev PER(39): 32.95%
+  Epoch 040/080 (61.4s, lr=1.50e-03) | Train Loss: 0.7506 | Dev Loss: 1.4091 | Dev PER(39): 32.64%
+  Epoch 041/080 (61.4s, lr=1.50e-03) | Train Loss: 0.7380 | Dev Loss: 1.4085 | Dev PER(39): 32.60%
+  Epoch 042/080 (61.4s, lr=1.50e-03) | Train Loss: 0.7342 | Dev Loss: 1.4288 | Dev PER(39): 33.30%
+  Epoch 043/080 (61.1s, lr=1.50e-03) | Train Loss: 0.7311 | Dev Loss: 1.4290 | Dev PER(39): 32.62%
+  Epoch 044/080 (61.1s, lr=1.50e-03) | Train Loss: 0.7215 | Dev Loss: 1.4050 | Dev PER(39): 32.35%
+  Epoch 045/080 (61.3s, lr=7.50e-04) | Train Loss: 0.6959 | Dev Loss: 1.4195 | Dev PER(39): 32.36%
+  Epoch 046/080 (61.3s, lr=7.50e-04) | Train Loss: 0.6800 | Dev Loss: 1.4187 | Dev PER(39): 32.03% [BEST]
+  Epoch 047/080 (60.9s, lr=7.50e-04) | Train Loss: 0.6777 | Dev Loss: 1.4283 | Dev PER(39): 32.12%
+  Epoch 048/080 (61.0s, lr=7.50e-04) | Train Loss: 0.6728 | Dev Loss: 1.4252 | Dev PER(39): 32.49%
+  Epoch 049/080 (61.5s, lr=7.50e-04) | Train Loss: 0.6700 | Dev Loss: 1.4371 | Dev PER(39): 32.59%
+  Epoch 050/080 (61.3s, lr=7.50e-04) | Train Loss: 0.6666 | Dev Loss: 1.4435 | Dev PER(39): 32.55%
+  Epoch 051/080 (61.4s, lr=7.50e-04) | Train Loss: 0.6659 | Dev Loss: 1.4310 | Dev PER(39): 32.38%
+  Epoch 052/080 (60.8s, lr=7.50e-04) | Train Loss: 0.6597 | Dev Loss: 1.4391 | Dev PER(39): 31.92% [BEST]
+  Epoch 053/080 (61.1s, lr=7.50e-04) | Train Loss: 0.6530 | Dev Loss: 1.4460 | Dev PER(39): 32.52%
+  Epoch 054/080 (61.5s, lr=7.50e-04) | Train Loss: 0.6536 | Dev Loss: 1.4519 | Dev PER(39): 31.90% [BEST]
+  Epoch 055/080 (61.3s, lr=7.50e-04) | Train Loss: 0.6488 | Dev Loss: 1.4458 | Dev PER(39): 31.99%
+  Epoch 056/080 (60.8s, lr=7.50e-04) | Train Loss: 0.6418 | Dev Loss: 1.4591 | Dev PER(39): 32.17%
+  Epoch 057/080 (61.2s, lr=7.50e-04) | Train Loss: 0.6442 | Dev Loss: 1.4552 | Dev PER(39): 32.19%
+  Epoch 058/080 (61.2s, lr=7.50e-04) | Train Loss: 0.6433 | Dev Loss: 1.4531 | Dev PER(39): 32.05%
+  Epoch 059/080 (61.7s, lr=7.50e-04) | Train Loss: 0.6402 | Dev Loss: 1.4670 | Dev PER(39): 32.57%
+  Epoch 060/080 (61.6s, lr=7.50e-04) | Train Loss: 0.6316 | Dev Loss: 1.4622 | Dev PER(39): 32.01%
+  Epoch 061/080 (61.3s, lr=3.75e-04) | Train Loss: 0.6200 | Dev Loss: 1.4525 | Dev PER(39): 31.82% [BEST]
+  Epoch 062/080 (61.1s, lr=3.75e-04) | Train Loss: 0.6163 | Dev Loss: 1.4738 | Dev PER(39): 32.21%
+  Epoch 063/080 (61.3s, lr=3.75e-04) | Train Loss: 0.6118 | Dev Loss: 1.4623 | Dev PER(39): 31.80% [BEST]
+  Epoch 064/080 (61.5s, lr=3.75e-04) | Train Loss: 0.6097 | Dev Loss: 1.4666 | Dev PER(39): 32.07%
+  Epoch 065/080 (61.3s, lr=3.75e-04) | Train Loss: 0.6091 | Dev Loss: 1.4649 | Dev PER(39): 31.79% [BEST]
+  Epoch 066/080 (61.5s, lr=3.75e-04) | Train Loss: 0.6107 | Dev Loss: 1.4701 | Dev PER(39): 31.77% [BEST]
+  Epoch 067/080 (61.3s, lr=3.75e-04) | Train Loss: 0.6149 | Dev Loss: 1.4722 | Dev PER(39): 31.75% [BEST]
+  Epoch 068/080 (61.4s, lr=3.75e-04) | Train Loss: 0.6085 | Dev Loss: 1.4753 | Dev PER(39): 32.11%
+  Epoch 069/080 (61.1s, lr=3.75e-04) | Train Loss: 0.6003 | Dev Loss: 1.4821 | Dev PER(39): 31.77%
+  Epoch 070/080 (61.3s, lr=3.75e-04) | Train Loss: 0.6009 | Dev Loss: 1.4766 | Dev PER(39): 31.73% [BEST]
+  Epoch 071/080 (61.4s, lr=3.75e-04) | Train Loss: 0.5989 | Dev Loss: 1.4804 | Dev PER(39): 32.01%
+  Epoch 072/080 (61.6s, lr=3.75e-04) | Train Loss: 0.6007 | Dev Loss: 1.4780 | Dev PER(39): 31.69% [BEST]
+  Epoch 073/080 (61.0s, lr=3.75e-04) | Train Loss: 0.5929 | Dev Loss: 1.4874 | Dev PER(39): 31.67% [BEST]
+  Epoch 074/080 (61.3s, lr=3.75e-04) | Train Loss: 0.5943 | Dev Loss: 1.4797 | Dev PER(39): 31.71%
+  Epoch 075/080 (61.7s, lr=3.75e-04) | Train Loss: 0.5931 | Dev Loss: 1.4880 | Dev PER(39): 31.54% [BEST]
+  Epoch 076/080 (61.1s, lr=3.75e-04) | Train Loss: 0.5928 | Dev Loss: 1.4878 | Dev PER(39): 31.87%
+  Epoch 077/080 (61.3s, lr=3.75e-04) | Train Loss: 0.5921 | Dev Loss: 1.4881 | Dev PER(39): 32.18%
+  Epoch 078/080 (61.6s, lr=3.75e-04) | Train Loss: 0.5929 | Dev Loss: 1.4869 | Dev PER(39): 31.62%
+  Epoch 079/080 (61.3s, lr=3.75e-04) | Train Loss: 0.5883 | Dev Loss: 1.4936 | Dev PER(39): 31.85%
+  Epoch 080/080 (61.5s, lr=3.75e-04) | Train Loss: 0.5869 | Dev Loss: 1.4958 | Dev PER(39): 31.69%
+
+=== Final Evaluation (Best Dev Checkpoint | Greedy) ===
+  Best Epoch        : 75
+  Develop PER (39)  : 31.54% (CTC Loss: 1.4880)
+  Core Test PER (39): 34.26% (CTC Loss: 1.5181)
+
+=== Final Evaluation (Best Dev Checkpoint | CTC Prefix Beam Search, width=10, 18.2s) ===
+  Develop PER (39)  : 29.98% (Delta vs Greedy: -1.56 pt)
+  Core Test PER (39): 32.19% (Delta vs Greedy: -2.07 pt)
+[Saved evaluation results] /home/s6326521/Master-Research/Code/HP_E-prop/runs/hcp_eprop_3L1024_cpc_intra_h468_6912_81216_10ep_20261217_234844/ctc_eval/layers-all_z_bar_bar-last_mlp_mema0-0.5-0.85_idrop0.4_specaug_20261219_074146
+=== [3/4] Stage-2 CTC Eval: HCP 3L1024 (intra-only, 10ep) [layers=all] Single EMA 0.7 + MLP256 + Beam=10 ===
+[Loaded checkpoint] Code/HP_E-prop/runs/hcp_eprop_3L1024_cpc_intra_h468_6912_81216_10ep_20261217_234844/best_model.pt (epoch=10)
+[Loading cached representations] Code/HP_E-prop/runs/hcp_eprop_3L1024_cpc_intra_h468_6912_81216_10ep_20261217_234844/cache_best_all_zbarbar_last.pt
+[Applying temporal EMA smoothing to representations (decays=[0.7])]
+  [EMA finished in 50.6s]
+Representation dim: 3072 | Output classes: 62 (61 phonemes + blank=61) | in_drop=0, drop=0.2, wd=0.0001, spec_t=0, spec_f=0, beam=10
+
+=== Training CTC Readout (mlp, dim=3072->62) ===
+  Epoch 001/050 (51.4s, lr=3.00e-03) | Train Loss: 4.6670 | Dev Loss: 3.5607 | Dev PER(39): 97.39% [BEST]
+  Epoch 002/050 (51.0s, lr=3.00e-03) | Train Loss: 2.8657 | Dev Loss: 2.3531 | Dev PER(39): 95.12% [BEST]
+  Epoch 003/050 (50.7s, lr=3.00e-03) | Train Loss: 2.1456 | Dev Loss: 2.0462 | Dev PER(39): 86.11% [BEST]
+  Epoch 004/050 (51.0s, lr=3.00e-03) | Train Loss: 1.8704 | Dev Loss: 1.7873 | Dev PER(39): 69.06% [BEST]
+  Epoch 005/050 (51.5s, lr=3.00e-03) | Train Loss: 1.6941 | Dev Loss: 1.6604 | Dev PER(39): 56.16% [BEST]
+  Epoch 006/050 (51.0s, lr=3.00e-03) | Train Loss: 1.5736 | Dev Loss: 1.5937 | Dev PER(39): 57.89%
+  Epoch 007/050 (51.3s, lr=3.00e-03) | Train Loss: 1.4794 | Dev Loss: 1.5206 | Dev PER(39): 48.85% [BEST]
+  Epoch 008/050 (51.5s, lr=3.00e-03) | Train Loss: 1.4050 | Dev Loss: 1.5413 | Dev PER(39): 53.03%
+  Epoch 009/050 (50.3s, lr=3.00e-03) | Train Loss: 1.3427 | Dev Loss: 1.4691 | Dev PER(39): 44.93% [BEST]
+  Epoch 010/050 (50.8s, lr=3.00e-03) | Train Loss: 1.2822 | Dev Loss: 1.4381 | Dev PER(39): 43.88% [BEST]
+  Epoch 011/050 (51.1s, lr=3.00e-03) | Train Loss: 1.2344 | Dev Loss: 1.4348 | Dev PER(39): 40.61% [BEST]
+  Epoch 012/050 (50.8s, lr=3.00e-03) | Train Loss: 1.1884 | Dev Loss: 1.4408 | Dev PER(39): 41.83%
+  Epoch 013/050 (50.7s, lr=3.00e-03) | Train Loss: 1.1405 | Dev Loss: 1.4254 | Dev PER(39): 38.83% [BEST]
+  Epoch 014/050 (50.8s, lr=3.00e-03) | Train Loss: 1.1031 | Dev Loss: 1.4182 | Dev PER(39): 40.63%
+  Epoch 015/050 (51.2s, lr=3.00e-03) | Train Loss: 1.0597 | Dev Loss: 1.4124 | Dev PER(39): 39.39%
+  Epoch 016/050 (50.8s, lr=3.00e-03) | Train Loss: 1.0208 | Dev Loss: 1.4355 | Dev PER(39): 38.47% [BEST]
+  Epoch 017/050 (50.6s, lr=3.00e-03) | Train Loss: 0.9857 | Dev Loss: 1.4189 | Dev PER(39): 37.74% [BEST]
+  Epoch 018/050 (50.3s, lr=3.00e-03) | Train Loss: 0.9448 | Dev Loss: 1.4605 | Dev PER(39): 37.02% [BEST]
+  Epoch 019/050 (50.8s, lr=3.00e-03) | Train Loss: 0.9119 | Dev Loss: 1.4851 | Dev PER(39): 38.89%
+  Epoch 020/050 (51.2s, lr=3.00e-03) | Train Loss: 0.8781 | Dev Loss: 1.4996 | Dev PER(39): 37.91%
+  Epoch 021/050 (51.1s, lr=3.00e-03) | Train Loss: 0.8486 | Dev Loss: 1.5122 | Dev PER(39): 37.50%
+  Epoch 022/050 (50.8s, lr=3.00e-03) | Train Loss: 0.8283 | Dev Loss: 1.4761 | Dev PER(39): 35.78% [BEST]
+  Epoch 023/050 (50.5s, lr=3.00e-03) | Train Loss: 0.7997 | Dev Loss: 1.5381 | Dev PER(39): 38.60%
+  Epoch 024/050 (50.9s, lr=3.00e-03) | Train Loss: 0.7682 | Dev Loss: 1.5429 | Dev PER(39): 35.48% [BEST]
+  Epoch 025/050 (51.3s, lr=3.00e-03) | Train Loss: 0.7364 | Dev Loss: 1.6707 | Dev PER(39): 40.80%
+  Epoch 026/050 (51.0s, lr=3.00e-03) | Train Loss: 0.7145 | Dev Loss: 1.5907 | Dev PER(39): 37.32%
+  Epoch 027/050 (50.9s, lr=3.00e-03) | Train Loss: 0.6904 | Dev Loss: 1.6284 | Dev PER(39): 35.72%
+  Epoch 028/050 (50.7s, lr=3.00e-03) | Train Loss: 0.6603 | Dev Loss: 1.6291 | Dev PER(39): 35.13% [BEST]
+  Epoch 029/050 (51.0s, lr=3.00e-03) | Train Loss: 0.6452 | Dev Loss: 1.6368 | Dev PER(39): 36.70%
+  Epoch 030/050 (50.5s, lr=3.00e-03) | Train Loss: 0.6136 | Dev Loss: 1.6830 | Dev PER(39): 37.08%
+  Epoch 031/050 (50.9s, lr=3.00e-03) | Train Loss: 0.6024 | Dev Loss: 1.7352 | Dev PER(39): 38.06%
+  Epoch 032/050 (50.8s, lr=3.00e-03) | Train Loss: 0.5767 | Dev Loss: 1.7153 | Dev PER(39): 35.97%
+  Epoch 033/050 (51.2s, lr=3.00e-03) | Train Loss: 0.5546 | Dev Loss: 1.7063 | Dev PER(39): 35.14%
+  Epoch 034/050 (50.8s, lr=3.00e-03) | Train Loss: 0.5500 | Dev Loss: 1.7329 | Dev PER(39): 36.38%
+  Epoch 035/050 (51.3s, lr=1.50e-03) | Train Loss: 0.4273 | Dev Loss: 1.7465 | Dev PER(39): 34.43% [BEST]
+  Epoch 036/050 (51.0s, lr=1.50e-03) | Train Loss: 0.3995 | Dev Loss: 1.7962 | Dev PER(39): 34.75%
+  Epoch 037/050 (51.6s, lr=1.50e-03) | Train Loss: 0.3864 | Dev Loss: 1.8234 | Dev PER(39): 34.85%
+  Epoch 038/050 (51.1s, lr=1.50e-03) | Train Loss: 0.3775 | Dev Loss: 1.8622 | Dev PER(39): 35.63%
+  Epoch 039/050 (50.7s, lr=1.50e-03) | Train Loss: 0.3716 | Dev Loss: 1.9059 | Dev PER(39): 35.33%
+  Epoch 040/050 (51.5s, lr=1.50e-03) | Train Loss: 0.3616 | Dev Loss: 1.9394 | Dev PER(39): 35.60%
+  Epoch 041/050 (51.2s, lr=1.50e-03) | Train Loss: 0.3506 | Dev Loss: 1.9526 | Dev PER(39): 35.62%
+  Epoch 042/050 (51.0s, lr=7.50e-04) | Train Loss: 0.3008 | Dev Loss: 1.9601 | Dev PER(39): 34.98%
+  Epoch 043/050 (50.9s, lr=7.50e-04) | Train Loss: 0.2867 | Dev Loss: 1.9854 | Dev PER(39): 34.97%
+  Epoch 044/050 (50.8s, lr=7.50e-04) | Train Loss: 0.2828 | Dev Loss: 1.9908 | Dev PER(39): 34.86%
+  Epoch 045/050 (51.2s, lr=7.50e-04) | Train Loss: 0.2807 | Dev Loss: 1.9999 | Dev PER(39): 34.90%
+  Epoch 046/050 (50.9s, lr=7.50e-04) | Train Loss: 0.2734 | Dev Loss: 2.0101 | Dev PER(39): 35.00%
+  Epoch 047/050 (51.2s, lr=7.50e-04) | Train Loss: 0.2679 | Dev Loss: 2.0602 | Dev PER(39): 35.32%
+  Epoch 048/050 (51.1s, lr=3.75e-04) | Train Loss: 0.2440 | Dev Loss: 2.0543 | Dev PER(39): 34.76%
+  Epoch 049/050 (50.4s, lr=3.75e-04) | Train Loss: 0.2385 | Dev Loss: 2.0556 | Dev PER(39): 35.07%
+  Epoch 050/050 (50.5s, lr=3.75e-04) | Train Loss: 0.2366 | Dev Loss: 2.0846 | Dev PER(39): 35.22%
+
+=== Final Evaluation (Best Dev Checkpoint | Greedy) ===
+  Best Epoch        : 35
+  Develop PER (39)  : 34.43% (CTC Loss: 1.7465)
+  Core Test PER (39): 36.09% (CTC Loss: 1.7933)
+
+=== Final Evaluation (Best Dev Checkpoint | CTC Prefix Beam Search, width=10, 16.8s) ===
+  Develop PER (39)  : 32.88% (Delta vs Greedy: -1.55 pt)
+  Core Test PER (39): 34.75% (Delta vs Greedy: -1.34 pt)
+[Saved evaluation results] /home/s6326521/Master-Research/Code/HP_E-prop/runs/hcp_eprop_3L1024_cpc_intra_h468_6912_81216_10ep_20261217_234844/ctc_eval/layers-all_z_bar_bar-last_mlp_ema0.7_20261219_091442
+=== [4/4] Stage-2 CTC Eval: HCP 3L1024 (intra-only, 10ep) [layers=all] Linear + standardize_rep + EMA 0.7 + Beam=10 ===
+[Loaded checkpoint] Code/HP_E-prop/runs/hcp_eprop_3L1024_cpc_intra_h468_6912_81216_10ep_20261217_234844/best_model.pt (epoch=10)
+[Loading cached representations] Code/HP_E-prop/runs/hcp_eprop_3L1024_cpc_intra_h468_6912_81216_10ep_20261217_234844/cache_best_all_zbarbar_last.pt
+[Applying temporal EMA smoothing to representations (decays=[0.7])]
+  [EMA finished in 50.6s]
+[Standardizing extracted representations using train statistics (streaming)]
+Representation dim: 3072 | Output classes: 62 (61 phonemes + blank=61) | in_drop=0, drop=0, wd=0.0001, spec_t=0, spec_f=0, beam=10
+
+=== Training CTC Readout (linear, dim=3072->62) ===
+  Epoch 001/080 (51.3s, lr=1.00e-02) | Train Loss: 8.6538 | Dev Loss: 6.1053 | Dev PER(39): 61.71% [BEST]
+  Epoch 002/080 (50.9s, lr=1.00e-02) | Train Loss: 4.8136 | Dev Loss: 5.5109 | Dev PER(39): 57.31% [BEST]
+  Epoch 003/080 (50.8s, lr=1.00e-02) | Train Loss: 4.0038 | Dev Loss: 5.4294 | Dev PER(39): 56.33% [BEST]
+  Epoch 004/080 (50.9s, lr=1.00e-02) | Train Loss: 3.6897 | Dev Loss: 5.2906 | Dev PER(39): 54.83% [BEST]
+  Epoch 005/080 (51.0s, lr=1.00e-02) | Train Loss: 3.3950 | Dev Loss: 5.8408 | Dev PER(39): 58.26%
+  Epoch 006/080 (50.7s, lr=1.00e-02) | Train Loss: 3.3449 | Dev Loss: 5.6818 | Dev PER(39): 56.69%
+  Epoch 007/080 (51.0s, lr=1.00e-02) | Train Loss: 3.1204 | Dev Loss: 5.4084 | Dev PER(39): 56.04%
+  Epoch 008/080 (51.3s, lr=1.00e-02) | Train Loss: 3.0644 | Dev Loss: 5.9099 | Dev PER(39): 56.22%
+  Epoch 009/080 (50.8s, lr=1.00e-02) | Train Loss: 2.9897 | Dev Loss: 5.5904 | Dev PER(39): 54.71% [BEST]
+  Epoch 010/080 (50.6s, lr=1.00e-02) | Train Loss: 2.8684 | Dev Loss: 6.2605 | Dev PER(39): 53.14% [BEST]
+  Epoch 011/080 (50.1s, lr=1.00e-02) | Train Loss: 2.8246 | Dev Loss: 5.8539 | Dev PER(39): 53.03% [BEST]
+  Epoch 012/080 (50.6s, lr=1.00e-02) | Train Loss: 2.7162 | Dev Loss: 5.9250 | Dev PER(39): 54.59%
+  Epoch 013/080 (51.1s, lr=1.00e-02) | Train Loss: 2.6802 | Dev Loss: 6.2837 | Dev PER(39): 54.02%
+  Epoch 014/080 (51.2s, lr=1.00e-02) | Train Loss: 2.7400 | Dev Loss: 6.3018 | Dev PER(39): 56.36%
+  Epoch 015/080 (51.1s, lr=1.00e-02) | Train Loss: 2.6845 | Dev Loss: 6.2567 | Dev PER(39): 54.44%
+  Epoch 016/080 (51.0s, lr=1.00e-02) | Train Loss: 2.7098 | Dev Loss: 6.5154 | Dev PER(39): 54.26%
+  Epoch 017/080 (51.6s, lr=1.00e-02) | Train Loss: 2.6439 | Dev Loss: 6.5277 | Dev PER(39): 54.96%
+  Epoch 018/080 (50.8s, lr=5.00e-03) | Train Loss: 1.7620 | Dev Loss: 5.5501 | Dev PER(39): 53.82%
+  Epoch 019/080 (50.1s, lr=5.00e-03) | Train Loss: 1.5719 | Dev Loss: 5.5439 | Dev PER(39): 54.66%
+  Epoch 020/080 (51.7s, lr=5.00e-03) | Train Loss: 1.4169 | Dev Loss: 5.4864 | Dev PER(39): 54.26%
+  Epoch 021/080 (50.6s, lr=5.00e-03) | Train Loss: 1.3889 | Dev Loss: 5.5970 | Dev PER(39): 54.96%
+  Epoch 022/080 (51.4s, lr=5.00e-03) | Train Loss: 1.3656 | Dev Loss: 5.7121 | Dev PER(39): 55.05%
+  Epoch 023/080 (50.5s, lr=5.00e-03) | Train Loss: 1.3504 | Dev Loss: 5.5532 | Dev PER(39): 54.24%
+  Epoch 024/080 (51.2s, lr=2.50e-03) | Train Loss: 1.1098 | Dev Loss: 5.3185 | Dev PER(39): 55.24%
+  Epoch 025/080 (50.5s, lr=2.50e-03) | Train Loss: 1.0646 | Dev Loss: 5.2675 | Dev PER(39): 56.23%
+  Epoch 026/080 (50.6s, lr=2.50e-03) | Train Loss: 1.0319 | Dev Loss: 5.2876 | Dev PER(39): 55.82%
+  Epoch 027/080 (51.2s, lr=2.50e-03) | Train Loss: 1.0171 | Dev Loss: 5.2285 | Dev PER(39): 55.35%
+  Epoch 028/080 (51.0s, lr=2.50e-03) | Train Loss: 1.0038 | Dev Loss: 5.2620 | Dev PER(39): 56.52%
+  Epoch 029/080 (51.5s, lr=2.50e-03) | Train Loss: 1.0089 | Dev Loss: 5.2374 | Dev PER(39): 57.24%
+  Epoch 030/080 (50.5s, lr=1.25e-03) | Train Loss: 0.9032 | Dev Loss: 5.1651 | Dev PER(39): 57.10%
+  Epoch 031/080 (50.6s, lr=1.25e-03) | Train Loss: 0.8826 | Dev Loss: 5.2026 | Dev PER(39): 56.12%
+  Epoch 032/080 (51.0s, lr=1.25e-03) | Train Loss: 0.8863 | Dev Loss: 5.2147 | Dev PER(39): 56.09%
+  Epoch 033/080 (51.2s, lr=1.25e-03) | Train Loss: 0.8841 | Dev Loss: 5.1836 | Dev PER(39): 56.67%
+  Epoch 034/080 (50.7s, lr=1.25e-03) | Train Loss: 0.8774 | Dev Loss: 5.1442 | Dev PER(39): 56.76%
+  Epoch 035/080 (50.4s, lr=1.25e-03) | Train Loss: 0.8714 | Dev Loss: 5.1938 | Dev PER(39): 57.56%
+  Epoch 036/080 (50.8s, lr=6.25e-04) | Train Loss: 0.8224 | Dev Loss: 5.1273 | Dev PER(39): 57.08%
+  Epoch 037/080 (50.5s, lr=6.25e-04) | Train Loss: 0.8137 | Dev Loss: 5.1405 | Dev PER(39): 57.08%
+  Epoch 038/080 (51.1s, lr=6.25e-04) | Train Loss: 0.8127 | Dev Loss: 5.1452 | Dev PER(39): 56.91%
+  Epoch 039/080 (50.5s, lr=6.25e-04) | Train Loss: 0.8111 | Dev Loss: 5.1318 | Dev PER(39): 56.63%
+  Epoch 040/080 (50.7s, lr=6.25e-04) | Train Loss: 0.8118 | Dev Loss: 5.1256 | Dev PER(39): 56.93%
+  Epoch 041/080 (50.4s, lr=6.25e-04) | Train Loss: 0.8073 | Dev Loss: 5.1313 | Dev PER(39): 56.92%
+  Epoch 042/080 (51.4s, lr=3.13e-04) | Train Loss: 0.7807 | Dev Loss: 5.1188 | Dev PER(39): 56.57%
+  Epoch 043/080 (51.2s, lr=3.13e-04) | Train Loss: 0.7787 | Dev Loss: 5.1182 | Dev PER(39): 56.58%
+  Epoch 044/080 (50.5s, lr=3.13e-04) | Train Loss: 0.7793 | Dev Loss: 5.1219 | Dev PER(39): 56.85%
+  Epoch 045/080 (50.7s, lr=3.13e-04) | Train Loss: 0.7766 | Dev Loss: 5.1274 | Dev PER(39): 56.90%
+  Epoch 046/080 (50.4s, lr=3.13e-04) | Train Loss: 0.7765 | Dev Loss: 5.1173 | Dev PER(39): 56.97%
+  Epoch 047/080 (51.0s, lr=3.13e-04) | Train Loss: 0.7751 | Dev Loss: 5.1129 | Dev PER(39): 56.99%
+  Epoch 048/080 (51.2s, lr=1.56e-04) | Train Loss: 0.7607 | Dev Loss: 5.1173 | Dev PER(39): 56.61%
+  Epoch 049/080 (50.9s, lr=1.56e-04) | Train Loss: 0.7589 | Dev Loss: 5.1132 | Dev PER(39): 56.91%
+  Epoch 050/080 (50.8s, lr=1.56e-04) | Train Loss: 0.7594 | Dev Loss: 5.1114 | Dev PER(39): 57.10%
+  Epoch 051/080 (50.8s, lr=1.56e-04) | Train Loss: 0.7580 | Dev Loss: 5.1097 | Dev PER(39): 57.27%
+  Epoch 052/080 (50.5s, lr=1.56e-04) | Train Loss: 0.7579 | Dev Loss: 5.1132 | Dev PER(39): 57.04%
+  Epoch 053/080 (50.8s, lr=1.56e-04) | Train Loss: 0.7573 | Dev Loss: 5.1243 | Dev PER(39): 56.78%
+  Epoch 054/080 (51.0s, lr=7.81e-05) | Train Loss: 0.7492 | Dev Loss: 5.1111 | Dev PER(39): 57.18%
+  Epoch 055/080 (51.2s, lr=7.81e-05) | Train Loss: 0.7485 | Dev Loss: 5.1176 | Dev PER(39): 57.09%
+  Epoch 056/080 (50.0s, lr=7.81e-05) | Train Loss: 0.7484 | Dev Loss: 5.1149 | Dev PER(39): 56.95%
+  Epoch 057/080 (51.8s, lr=7.81e-05) | Train Loss: 0.7466 | Dev Loss: 5.1122 | Dev PER(39): 56.91%
+  Epoch 058/080 (50.0s, lr=7.81e-05) | Train Loss: 0.7474 | Dev Loss: 5.1135 | Dev PER(39): 57.05%
+  Epoch 059/080 (50.8s, lr=7.81e-05) | Train Loss: 0.7473 | Dev Loss: 5.1177 | Dev PER(39): 57.08%
+  Epoch 060/080 (51.3s, lr=3.91e-05) | Train Loss: 0.7423 | Dev Loss: 5.1150 | Dev PER(39): 57.15%
+  Epoch 061/080 (50.5s, lr=3.91e-05) | Train Loss: 0.7426 | Dev Loss: 5.1115 | Dev PER(39): 57.14%
+  Epoch 062/080 (50.9s, lr=3.91e-05) | Train Loss: 0.7427 | Dev Loss: 5.1114 | Dev PER(39): 56.90%
+  Epoch 063/080 (51.2s, lr=3.91e-05) | Train Loss: 0.7416 | Dev Loss: 5.1135 | Dev PER(39): 57.12%
+  Epoch 064/080 (50.8s, lr=3.91e-05) | Train Loss: 0.7420 | Dev Loss: 5.1133 | Dev PER(39): 57.06%
+  Epoch 065/080 (51.0s, lr=3.91e-05) | Train Loss: 0.7413 | Dev Loss: 5.1121 | Dev PER(39): 57.06%
+  Epoch 066/080 (51.2s, lr=1.95e-05) | Train Loss: 0.7395 | Dev Loss: 5.1113 | Dev PER(39): 57.14%
+  Epoch 067/080 (50.9s, lr=1.95e-05) | Train Loss: 0.7391 | Dev Loss: 5.1116 | Dev PER(39): 57.08%
+  Epoch 068/080 (50.6s, lr=1.95e-05) | Train Loss: 0.7397 | Dev Loss: 5.1111 | Dev PER(39): 57.17%
+  Epoch 069/080 (50.9s, lr=1.95e-05) | Train Loss: 0.7380 | Dev Loss: 5.1111 | Dev PER(39): 57.26%
+  Epoch 070/080 (51.1s, lr=1.95e-05) | Train Loss: 0.7382 | Dev Loss: 5.1107 | Dev PER(39): 57.07%
+  Epoch 071/080 (50.6s, lr=1.95e-05) | Train Loss: 0.7383 | Dev Loss: 5.1106 | Dev PER(39): 57.12%
+  Epoch 072/080 (50.7s, lr=9.77e-06) | Train Loss: 0.7372 | Dev Loss: 5.1108 | Dev PER(39): 57.15%
+  Epoch 073/080 (51.1s, lr=9.77e-06) | Train Loss: 0.7371 | Dev Loss: 5.1109 | Dev PER(39): 57.23%
+  Epoch 074/080 (50.8s, lr=9.77e-06) | Train Loss: 0.7373 | Dev Loss: 5.1115 | Dev PER(39): 57.14%
+  Epoch 075/080 (51.6s, lr=9.77e-06) | Train Loss: 0.7376 | Dev Loss: 5.1111 | Dev PER(39): 57.14%
+  Epoch 076/080 (51.0s, lr=9.77e-06) | Train Loss: 0.7373 | Dev Loss: 5.1115 | Dev PER(39): 57.02%
+  Epoch 077/080 (50.7s, lr=9.77e-06) | Train Loss: 0.7373 | Dev Loss: 5.1114 | Dev PER(39): 57.17%
+  Epoch 078/080 (51.2s, lr=4.88e-06) | Train Loss: 0.7363 | Dev Loss: 5.1112 | Dev PER(39): 57.19%
+  Epoch 079/080 (50.5s, lr=4.88e-06) | Train Loss: 0.7366 | Dev Loss: 5.1113 | Dev PER(39): 57.15%
+  Epoch 080/080 (50.8s, lr=4.88e-06) | Train Loss: 0.7360 | Dev Loss: 5.1112 | Dev PER(39): 57.15%
+
+=== Final Evaluation (Best Dev Checkpoint | Greedy) ===
+  Best Epoch        : 11
+  Develop PER (39)  : 53.03% (CTC Loss: 5.8539)
+  Core Test PER (39): 54.84% (CTC Loss: 5.6187)
+
+=== Final Evaluation (Best Dev Checkpoint | CTC Prefix Beam Search, width=10, 17.3s) ===
+  Develop PER (39)  : 52.58% (Delta vs Greedy: -0.45 pt)
+  Core Test PER (39): 54.54% (Delta vs Greedy: -0.30 pt)
+[Saved evaluation results] /home/s6326521/Master-Research/Code/HP_E-prop/runs/hcp_eprop_3L1024_cpc_intra_h468_6912_81216_10ep_20261217_234844/ctc_eval/layers-all_z_bar_bar-last_linear_ema0.7_20261219_095830
+=== All Done: Code/HP_E-prop/runs/hcp_eprop_3L1024_cpc_intra_h468_6912_81216_10ep_20261217_234844 ===

@@ -1,0 +1,22 @@
+============================================================
+CTC frame_pool=mean Comparison Started : 20261219_135712
+Host       : dnn01.katsurada-lab.internal
+BASE_DIR   : /home/s6326521/Master-Research
+Python     : /home/s6326521/Master-Research/.venv/bin/python3
+Log file   : /home/s6326521/Master-Research/Code/HP_E-prop/logs/eval_3L512_3L1024_frame_pool_mean_20261219_135712.log
+============================================================
+
+=== [1/2] 3L512 HCP E-prop | frame_pool=mean | Multi-EMA (0.0,0.5,0.85) + MLP512 (in_drop=0.3) + Beam=10 ===
+Traceback (most recent call last):
+  File "/home/s6326521/Master-Research/Code/HP_E-prop/src/eval_ctc_z_bar_bar.py", line 1158, in <module>
+    main()
+  File "/home/s6326521/Master-Research/Code/HP_E-prop/src/eval_ctc_z_bar_bar.py", line 753, in main
+    hp_model.load_state_dict(ckpt["model_state_dict"])
+  File "/home/s6326521/Master-Research/Code/HP_E-prop/src/model.py", line 499, in load_state_dict
+    return super().load_state_dict(remapped, strict=strict, assign=assign)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/s6326521/Master-Research/.venv/lib/python3.12/site-packages/torch/nn/modules/module.py", line 2639, in load_state_dict
+    raise RuntimeError(
+RuntimeError: Error(s) in loading state_dict for HPEPropNetwork:
+	Missing key(s) in state_dict: "B_0", "B_1", "B_2", "w_top.0", "w_top.1", "w_top.2". 
+	Unexpected key(s) in state_dict: "B_cpc_0_0", "B_cpc_0_1", "B_cpc_0_2", "B_cpc_1_0", "B_cpc_1_1", "B_cpc_1_2", "B_cpc_2_0", "B_cpc_2_1", "B_cpc_2_2", "w_top_cpc.0.0", "w_top_cpc.0.1", "w_top_cpc.0.2", "w_top_cpc.1.0", "w_top_cpc.1.1", "w_top_cpc.1.2", "w_top_cpc.2.0", "w_top_cpc.2.1", "w_top_cpc.2.2". 

@@ -1,0 +1,37 @@
+============================================================
+CTC frame_pool=mean Comparison Started : 20261219_135516
+Host       : dnn01.katsurada-lab.internal
+BASE_DIR   : /home/s6326521/Master-Research
+Python     : /home/s6326521/Master-Research/.venv/bin/python3
+Log file   : /home/s6326521/Master-Research/Code/HP_E-prop/logs/eval_3L512_3L1024_frame_pool_mean_20261219_135516.log
+============================================================
+
+=== [1/2] 3L512 HCP E-prop | frame_pool=mean | Multi-EMA (0.0,0.5,0.85) + MLP512 (in_drop=0.3) + Beam=10 ===
+usage: eval_ctc_z_bar_bar.py [-h] [--checkpoint CHECKPOINT]
+                             [--timit_dir TIMIT_DIR]
+                             [--feature_type {mfcc,fbank}] [--layers LAYERS]
+                             [--untrained] [--zero_w_top]
+                             [--n_layers N_LAYERS] [--n_hidden N_HIDDEN]
+                             [--input_scale INPUT_SCALE]
+                             [--rep_type {z_bar_bar,spikes}]
+                             [--frame_pool {last,mean}]
+                             [--extract_batch_size EXTRACT_BATCH_SIZE]
+                             [--ema_decay EMA_DECAY] [--ema_decays EMA_DECAYS]
+                             [--standardize_rep] [--cache_path CACHE_PATH]
+                             [--no_fp16_cache] [--readout_type {linear,mlp}]
+                             [--readout_hidden READOUT_HIDDEN]
+                             [--input_dropout INPUT_DROPOUT]
+                             [--dropout DROPOUT]
+                             [--spec_time_mask_prob SPEC_TIME_MASK_PROB]
+                             [--spec_time_mask_max_len SPEC_TIME_MASK_MAX_LEN]
+                             [--spec_time_mask_num SPEC_TIME_MASK_NUM]
+                             [--spec_feat_mask_prob SPEC_FEAT_MASK_PROB]
+                             [--spec_feat_mask_max_ratio SPEC_FEAT_MASK_MAX_RATIO]
+                             [--beam_width BEAM_WIDTH]
+                             [--batch_size BATCH_SIZE] [--epochs EPOCHS]
+                             [--lr LR] [--weight_decay WEIGHT_DECAY]
+                             [--grad_clip GRAD_CLIP]
+                             [--lr_patience LR_PATIENCE]
+                             [--lr_factor LR_FACTOR] [--seed SEED]
+                             [--out_dir OUT_DIR] [--device DEVICE]
+eval_ctc_z_bar_bar.py: error: ambiguous option: --readout could match --readout_type, --readout_hidden
