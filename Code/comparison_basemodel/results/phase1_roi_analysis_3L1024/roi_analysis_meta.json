@@ -1,0 +1,28 @@
+{
+  "created_at": "2026-12-19T20:04:08",
+  "npz": "/home/s6326521/Master-Research/Code/comparison_basemodel/results/phase1_ridge_3L1024/encoding_r_per_electrode.npz",
+  "atlas_source_requested": "aal",
+  "atlas_source_used": "aal",
+  "search_radius_mm": 8.0,
+  "resp_threshold": 0.1,
+  "n_electrodes_total": 1268,
+  "n_electrodes_responsive_union": 157,
+  "roi_counts_total": {
+    "Early_Auditory": 9,
+    "STG": 117,
+    "MTG": 179,
+    "IFG": 183,
+    "SM": 221,
+    "IPL": 88,
+    "Other": 471
+  },
+  "roi_counts_responsive": {
+    "Early_Auditory": 7,
+    "STG": 52,
+    "MTG": 24,
+    "IFG": 30,
+    "SM": 24,
+    "IPL": 4,
+    "Other": 16
+  }
+}

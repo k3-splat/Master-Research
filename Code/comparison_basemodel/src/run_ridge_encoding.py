@@ -4,8 +4,9 @@
 Phase 1: Time-Lagged Ridge Regression Encoding Model (10-Fold Contiguous Block CV with Guard).
 
 Evaluates all layers of all extracted HDF5 feature files simultaneously across all 9 subjects
-(1,268 electrodes) on GPU using exact eigendecomposition of X^T X with nested inner CV
-for per-electrode regularization alpha selection.
+(1,268 electrodes) on GPU using exact eigendecomposition of X^T X (or exact Cholesky solve
+for high-dimensional layers where P >= --eigh_max_dim to avoid cuSOLVER 32-bit workspace limits)
+with nested inner CV for per-electrode regularization alpha selection.
 
 Key Leakage Prevention Measures:
   - 10 contiguous temporal blocks (3 min = 9,000 frames each @ 50 Hz).
@@ -46,7 +47,7 @@ def load_all_subjects_ecog(
 ) -> Tuple[np.ndarray, List[str], List[str], np.ndarray, Dict[str, Tuple[int, int]]]:
     """
     全被験者の 50 Hz High-Gamma ECoG を (T, C_total) に結合して読み込む。
-    全被験者が同一タイムライン (90,000 フレーム) を共有するため、1 回の固有値分解で
+    全被験者が同一タイムライン (90,000 フレーム) を共有するため、1 回の分解で
     全電極を一括予測できる。
     """
     summary_path = os.path.join(ecog_dir, "dataset_summary.json")
@@ -171,29 +172,22 @@ def accumulate_xtx_xty(
 
 
 @torch.no_grad()
-def predict_from_eigh_chunked(
+def predict_from_weights_chunked(
     X_base: np.ndarray,
     indices: np.ndarray,
     lag_offsets: List[int],
     x_mean: np.ndarray,
     x_std: np.ndarray,
-    Q: torch.Tensor,
-    eigvals: torch.Tensor,
-    QtXtY: torch.Tensor,
-    alphas_per_elec: torch.Tensor,
+    W: torch.Tensor,
     device: str,
     chunk_size: int = 8192,
 ) -> torch.Tensor:
     """
-    電極ごとの最適 alpha (C,) を使って W = Q @ (QtXtY / (eigvals[:, None] + alpha[None, :])) を構成し、
-    テスト区間を予測して (N_test, C) を返す。
+    重み行列 W (P, C) を使って指定区間をチャンク単位で予測し、(N_test, C) を返す。
     """
     D = X_base.shape[1]
     P = D * len(lag_offsets)
-    C = QtXtY.shape[1]
-
-    scaled = QtXtY / (eigvals.unsqueeze(1) + alphas_per_elec.unsqueeze(0))  # (P, C)
-    W = Q @ scaled  # (P, C)
+    C = W.shape[1]
 
     x_mean_t = torch.from_numpy(x_mean).to(device)
     x_std_t = torch.from_numpy(x_std).to(device)
@@ -212,6 +206,67 @@ def predict_from_eigh_chunked(
 
 
 @torch.no_grad()
+def predict_from_eigh_chunked(
+    X_base: np.ndarray,
+    indices: np.ndarray,
+    lag_offsets: List[int],
+    x_mean: np.ndarray,
+    x_std: np.ndarray,
+    Q: torch.Tensor,
+    eigvals: torch.Tensor,
+    QtXtY: torch.Tensor,
+    alphas_per_elec: torch.Tensor,
+    device: str,
+    chunk_size: int = 8192,
+) -> torch.Tensor:
+    """
+    電極ごとの最適 alpha (C,) を使って W = Q @ (QtXtY / (eigvals[:, None] + alpha[None, :])) を構成し、
+    テスト区間を予測して (N_test, C) を返す。
+    """
+    scaled = QtXtY / (eigvals.unsqueeze(1) + alphas_per_elec.unsqueeze(0))  # (P, C)
+    W = Q @ scaled  # (P, C)
+    return predict_from_weights_chunked(
+        X_base, indices, lag_offsets, x_mean, x_std, W, device, chunk_size=chunk_size
+    )
+
+
+@torch.no_grad()
+def solve_ridge_cholesky_inplace_diag(
+    XtX: torch.Tensor,
+    diag_idx: torch.Tensor,
+    diag_orig: torch.Tensor,
+    alpha_val: float,
+    rhs: torch.Tensor,
+) -> torch.Tensor:
+    """
+    (XtX + alpha * I) W = rhs を Cholesky 分解で解く。
+    VRAM 節約のため XtX の対角成分のみをインプレースで書き換える。
+    """
+    XtX[diag_idx, diag_idx] = diag_orig + alpha_val
+    L, info = torch.linalg.cholesky_ex(XtX)
+    if int(info.item()) == 0:
+        W = torch.cholesky_solve(rhs, L)
+        del L
+        return W
+
+    del L
+    # 数値誤差で正定値性が崩れた場合のみ微小ジッターを付加して再試行
+    for scale in (1e-4, 1e-2, 1e-1):
+        jitter = max(alpha_val * scale, 1e-2)
+        XtX[diag_idx, diag_idx] = diag_orig + alpha_val + jitter
+        L, info = torch.linalg.cholesky_ex(XtX)
+        if int(info.item()) == 0:
+            W = torch.cholesky_solve(rhs, L)
+            del L
+            return W
+        del L
+
+    # 最終フォールバック
+    XtX[diag_idx, diag_idx] = diag_orig + alpha_val
+    return torch.linalg.solve(XtX, rhs)
+
+
+@torch.no_grad()
 def evaluate_single_layer_ridge_cv(
     X_base: np.ndarray,
     Y_all: np.ndarray,
@@ -221,20 +276,28 @@ def evaluate_single_layer_ridge_cv(
     guard_frames: int = 250,
     inner_val_folds: int = 3,
     device: str = "cuda",
+    eigh_max_dim: int = 20000,
+    chunk_size: int = 8192,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """
     10-fold 時系列連続ブロック CV (境界ガード付き + fold 内 Nested CV による電極別 alpha 選択)。
+    P < eigh_max_dim では eigh、P >= eigh_max_dim では Cholesky 分解で厳密解を求める。
     Returns:
       - r_per_elec: (C,) 10-fold 平均ピアソン相関係数
       - r_folds:    (n_folds, C) 各 fold のピアソン相関係数
     """
-    T, _D = X_base.shape
+    T, D = X_base.shape
+    P = D * len(lag_offsets)
     C = Y_all.shape[1]
+    use_cholesky = P >= eigh_max_dim
+    eff_chunk = min(chunk_size, 4096) if use_cholesky else chunk_size
+
     block_size = T // n_folds
     block_bounds = [(f * block_size, (f + 1) * block_size if f < n_folds - 1 else T) for f in range(n_folds)]
 
     r_folds = np.zeros((n_folds, C), dtype=np.float32)
     alphas_t = torch.tensor(alphas, device=device, dtype=torch.float32)
+    diag_idx = torch.arange(P, device=device) if use_cholesky else None
 
     for test_f in range(n_folds):
         te_s, te_e = block_bounds[test_f]
@@ -275,53 +338,100 @@ def evaluate_single_layer_ridge_cv(
             itr_idx = train_idx[itr_pos]
 
             XtX_in, XtY_in = accumulate_xtx_xty(
-                X_base, Y_tr_std[itr_pos], itr_idx, lag_offsets, x_mean, x_std, device
+                X_base, Y_tr_std[itr_pos], itr_idx, lag_offsets, x_mean, x_std, device, chunk_size=eff_chunk
             )
-            eig_in, Q_in = torch.linalg.eigh(XtX_in)
-            eig_in = torch.clamp(eig_in, min=0.0)
-            QtXtY_in = Q_in.t() @ XtY_in
-            del XtX_in, XtY_in
 
-            D = X_base.shape[1]
-            P = D * len(lag_offsets)
             x_mean_t = torch.from_numpy(x_mean).to(device)
             x_std_t = torch.from_numpy(x_std).to(device)
-            XvalQ = torch.empty((len(val_idx), P), device=device, dtype=torch.float32)
-            for cs in range(0, len(val_idx), 8192):
-                ic = val_idx[cs : cs + 8192]
-                Xc = build_lagged_matrix_chunk(X_base, ic, lag_offsets)
-                Xc_t = torch.from_numpy(Xc).to(device, non_blocking=True)
-                Xc_t = (Xc_t.view(-1, len(lag_offsets), D) - x_mean_t.unsqueeze(1)) / x_std_t.unsqueeze(1)
-                XvalQ[cs : cs + len(ic)] = Xc_t.view(-1, P) @ Q_in
-                del Xc_t
-
             Y_val_true = Y_tr_std[v_pos]
-            for a_i, alpha_val in enumerate(alphas):
-                pred_v = (XvalQ / (eig_in + float(alpha_val)).unsqueeze(0)) @ QtXtY_in
-                val_scores[a_i] += compute_pearson_r_torch(Y_val_true, pred_v)
 
-            del eig_in, Q_in, QtXtY_in, XvalQ
+            if not use_cholesky:
+                eig_in, Q_in = torch.linalg.eigh(XtX_in)
+                eig_in = torch.clamp(eig_in, min=0.0)
+                QtXtY_in = Q_in.t() @ XtY_in
+                del XtX_in, XtY_in
+
+                XvalQ = torch.empty((len(val_idx), P), device=device, dtype=torch.float32)
+                for cs in range(0, len(val_idx), eff_chunk):
+                    ic = val_idx[cs : cs + eff_chunk]
+                    Xc = build_lagged_matrix_chunk(X_base, ic, lag_offsets)
+                    Xc_t = torch.from_numpy(Xc).to(device, non_blocking=True)
+                    Xc_t = (Xc_t.view(-1, len(lag_offsets), D) - x_mean_t.unsqueeze(1)) / x_std_t.unsqueeze(1)
+                    XvalQ[cs : cs + len(ic)] = Xc_t.view(-1, P) @ Q_in
+                    del Xc_t
+
+                for a_i, alpha_val in enumerate(alphas):
+                    pred_v = (XvalQ / (eig_in + float(alpha_val)).unsqueeze(0)) @ QtXtY_in
+                    val_scores[a_i] += compute_pearson_r_torch(Y_val_true, pred_v)
+
+                del eig_in, Q_in, QtXtY_in, XvalQ
+            else:
+                assert diag_idx is not None
+                diag_orig = XtX_in[diag_idx, diag_idx].clone()
+                W_list: List[torch.Tensor] = []
+                for alpha_val in alphas:
+                    W_a = solve_ridge_cholesky_inplace_diag(
+                        XtX_in, diag_idx, diag_orig, float(alpha_val), XtY_in
+                    )
+                    W_list.append(W_a)
+                del XtX_in, XtY_in, diag_orig
+
+                preds_all = torch.empty((len(alphas), len(val_idx), C), device=device, dtype=torch.float32)
+                for cs in range(0, len(val_idx), eff_chunk):
+                    ic = val_idx[cs : cs + eff_chunk]
+                    Xc = build_lagged_matrix_chunk(X_base, ic, lag_offsets)
+                    Xc_t = torch.from_numpy(Xc).to(device, non_blocking=True)
+                    Xc_t = (Xc_t.view(-1, len(lag_offsets), D) - x_mean_t.unsqueeze(1)) / x_std_t.unsqueeze(1)
+                    Xc_flat = Xc_t.view(-1, P)
+                    for a_i, W_a in enumerate(W_list):
+                        preds_all[a_i, cs : cs + len(ic)] = Xc_flat @ W_a
+                    del Xc_t, Xc_flat
+
+                for a_i in range(len(alphas)):
+                    val_scores[a_i] += compute_pearson_r_torch(Y_val_true, preds_all[a_i])
+
+                del W_list, preds_all
 
         best_alpha_idx = val_scores.argmax(dim=0)  # (C,)
         best_alphas = alphas_t[best_alpha_idx]     # (C,)
 
         # ---- 全訓練データ (9 blocks) で再学習し、テストブロックを予測 ----
         XtX, XtY = accumulate_xtx_xty(
-            X_base, Y_tr_std, train_idx, lag_offsets, x_mean, x_std, device
+            X_base, Y_tr_std, train_idx, lag_offsets, x_mean, x_std, device, chunk_size=eff_chunk
         )
-        eigvals, Q = torch.linalg.eigh(XtX)
-        eigvals = torch.clamp(eigvals, min=0.0)
-        QtXtY = Q.t() @ XtY
-        del XtX, XtY
 
-        Y_pred_te = predict_from_eigh_chunked(
-            X_base, test_idx, lag_offsets, x_mean, x_std,
-            Q, eigvals, QtXtY, best_alphas, device,
-        )
+        if not use_cholesky:
+            eigvals, Q = torch.linalg.eigh(XtX)
+            eigvals = torch.clamp(eigvals, min=0.0)
+            QtXtY = Q.t() @ XtY
+            del XtX, XtY
+
+            Y_pred_te = predict_from_eigh_chunked(
+                X_base, test_idx, lag_offsets, x_mean, x_std,
+                Q, eigvals, QtXtY, best_alphas, device, chunk_size=eff_chunk,
+            )
+            del eigvals, Q, QtXtY
+        else:
+            assert diag_idx is not None
+            diag_orig = XtX[diag_idx, diag_idx].clone()
+            W = torch.empty((P, C), device=device, dtype=torch.float32)
+            for a_i_t in torch.unique(best_alpha_idx):
+                a_i = int(a_i_t.item())
+                elec_mask = best_alpha_idx == a_i
+                W[:, elec_mask] = solve_ridge_cholesky_inplace_diag(
+                    XtX, diag_idx, diag_orig, float(alphas[a_i]), XtY[:, elec_mask]
+                )
+            del XtX, XtY, diag_orig
+
+            Y_pred_te = predict_from_weights_chunked(
+                X_base, test_idx, lag_offsets, x_mean, x_std, W, device, chunk_size=eff_chunk
+            )
+            del W
+
         r_f = compute_pearson_r_torch(Y_te_std, Y_pred_te)
         r_folds[test_f] = r_f.cpu().numpy()
 
-        del eigvals, Q, QtXtY, Y_pred_te, Y_tr_std, Y_te_std
+        del Y_pred_te, Y_tr_std, Y_te_std
 
     r_mean = r_folds.mean(axis=0)
     return r_mean, r_folds
@@ -354,6 +464,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--alpha_min_exp", type=float, default=1.0, help="Min log10(alpha) (default: 1.0)")
     parser.add_argument("--alpha_max_exp", type=float, default=7.0, help="Max log10(alpha) (default: 7.0)")
     parser.add_argument("--alpha_num", type=int, default=13, help="Number of log-spaced alphas (default: 13)")
+    parser.add_argument(
+        "--eigh_max_dim",
+        type=int,
+        default=20000,
+        help="Use exact Cholesky solver instead of eigh when lagged_dim >= this threshold (default: 20000)",
+    )
     parser.add_argument("--device", type=str, default="cuda" if torch.cuda.is_available() else "cpu")
     return parser.parse_args()
 
@@ -376,6 +492,7 @@ def main() -> None:
     print(f"  Lags ({len(lag_offsets)}): {lag_ms} ms")
     print(f"  CV: {args.n_folds}-fold contiguous block | guard={args.guard_sec:.1f}s ({guard_frames} frames) | inner={args.inner_val_folds}-fold")
     print(f"  Alphas ({len(alphas)}): 10^{args.alpha_min_exp:.1f} .. 10^{args.alpha_max_exp:.1f}")
+    print(f"  Solver: eigh if P < {args.eigh_max_dim}, else Cholesky")
 
     feat_files = expand_feature_files(args.feature_files)
     print(f"\n=== [2/3] Running Ridge Encoding on {len(feat_files)} feature files ===")
@@ -403,6 +520,9 @@ def main() -> None:
                 else:
                     Y_use = Y_all
 
+                lagged_dim = int(X_base.shape[1] * len(lag_offsets))
+                solver_tag = "chol" if lagged_dim >= args.eigh_max_dim else "eigh"
+
                 r_mean, _r_folds = evaluate_single_layer_ridge_cv(
                     X_base=X_base,
                     Y_all=Y_use,
@@ -412,6 +532,7 @@ def main() -> None:
                     guard_frames=guard_frames,
                     inner_val_folds=args.inner_val_folds,
                     device=args.device,
+                    eigh_max_dim=args.eigh_max_dim,
                 )
 
                 top10_thresh = np.percentile(r_mean, 90)
@@ -420,7 +541,7 @@ def main() -> None:
                     "model": model_tag,
                     "layer": lname,
                     "base_dim": int(X_base.shape[1]),
-                    "lagged_dim": int(X_base.shape[1] * len(lag_offsets)),
+                    "lagged_dim": lagged_dim,
                     "mean_r": float(r_mean.mean()),
                     "median_r": float(np.median(r_mean)),
                     "top10pct_r": top10_r,
@@ -437,7 +558,7 @@ def main() -> None:
                 r_npz_dict[f"{model_tag}__{lname}"] = r_mean.astype(np.float32)
 
                 print(
-                    f"  {model_tag:22s} | {lname:9s} (P={row['lagged_dim']:5d}) "
+                    f"  {model_tag:22s} | {lname:9s} (P={row['lagged_dim']:5d}, {solver_tag}) "
                     f"| mean_r={row['mean_r']:.4f} | top10%={row['top10pct_r']:.4f} "
                     f"| max={row['max_r']:.4f} | r>0.1:{row['n_r_gt_01']:4d} ({row['elapsed_sec']:.1f}s)"
                 )
@@ -466,6 +587,7 @@ def main() -> None:
                 "guard_sec": args.guard_sec,
                 "inner_val_folds": args.inner_val_folds,
                 "alphas": [float(a) for a in alphas],
+                "eigh_max_dim": args.eigh_max_dim,
                 "total_elapsed_sec": float(time.time() - t_all),
                 "rows": results_rows,
             },

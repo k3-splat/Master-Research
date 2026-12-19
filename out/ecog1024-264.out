@@ -1,0 +1,275 @@
+============================================================
+Slurm Job ID : 264
+Node         : dnn01.katsurada-lab.internal
+Started      : 20261219_190800
+Work dir     : /home/s6326521/Master-Research/Code/comparison_basemodel
+VIRTUAL_ENV  : /home/s6326521/Master-Research/.venv
+Python       : /home/s6326521/Master-Research/.venv/bin/python3
+BIDS dir     : /home/s6326521/Master-Research/ds005574-1.0.3
+RUN_SSL      : 0
+Ridge out    : /home/s6326521/Master-Research/Code/comparison_basemodel/results/phase1_ridge_3L1024
+ROI out      : /home/s6326521/Master-Research/Code/comparison_basemodel/results/phase1_roi_analysis_3L1024
+============================================================
+name, memory.total [MiB], memory.free [MiB]
+NVIDIA RTX PRO 6000 Blackwell Workstation Edition, 97887 MiB, 85755 MiB
+
+=== [Step 0/4] Preprocessed ECoG/Audio already exists -> skipping ===
+
+=== [Step 1/4] Extracting HCP E-prop Features ===
+  [SKIP] hcp_3L1024 features already exist.
+  [SKIP] hcp_3L512 features already exist.
+
+=== [Step 2/4] Skipping Public SSL extraction (RUN_SSL=0) ===
+
+=== [Step 3/4] Running Time-Lagged Ridge Encoding (10-fold Block CV) ===
+Feature files (5):
+  - /home/s6326521/Master-Research/Code/comparison_basemodel/data/features_50hz/fbank_50hz.h5
+  - /home/s6326521/Master-Research/Code/comparison_basemodel/data/features_50hz/hcp_3L1024_50hz.h5
+  - /home/s6326521/Master-Research/Code/comparison_basemodel/data/features_50hz/hcp_3L1024_untrained_50hz.h5
+  - /home/s6326521/Master-Research/Code/comparison_basemodel/data/features_50hz/hcp_3L512_50hz.h5
+  - /home/s6326521/Master-Research/Code/comparison_basemodel/data/features_50hz/hcp_3L512_untrained_50hz.h5
+=== [1/3] Loading 50 Hz High-Gamma ECoG across all subjects ===
+  Loaded ECoG: shape=(90000, 1268) across 9 subjects
+  Lags (11): [-500.0, -400.0, -300.0, -200.0, -100.0, 0.0, 100.0, 200.0, 300.0, 400.0, 500.0] ms
+  CV: 10-fold contiguous block | guard=5.0s (250 frames) | inner=3-fold
+  Alphas (13): 10^1.0 .. 10^7.0
+  Solver: eigh if P < 20000, else Cholesky
+
+=== [2/3] Running Ridge Encoding on 5 feature files ===
+
+--- Model: fbank (1 layers) ---
+  fbank                  | layer_00  (P= 1353, eigh) | mean_r=0.0338 | top10%=0.2011 | max=0.4104 | r>0.1: 126 (12.5s)
+
+--- Model: hcp_3L1024 (4 layers) ---
+  hcp_3L1024             | layer_01  (P=11264, eigh) | mean_r=0.0360 | top10%=0.2239 | max=0.4621 | r>0.1: 145 (195.2s)
+  hcp_3L1024             | layer_02  (P=11264, eigh) | mean_r=0.0360 | top10%=0.2246 | max=0.4602 | r>0.1: 147 (195.4s)
+  hcp_3L1024             | layer_03  (P=11264, eigh) | mean_r=0.0376 | top10%=0.2259 | max=0.4622 | r>0.1: 150 (195.3s)
+  hcp_3L1024             | layer_all (P=33792, chol) | mean_r=0.0367 | top10%=0.2302 | max=0.4748 | r>0.1: 152 (546.5s)
+
+--- Model: hcp_3L1024_untrained (4 layers) ---
+  hcp_3L1024_untrained   | layer_01  (P=11264, eigh) | mean_r=0.0376 | top10%=0.2292 | max=0.4621 | r>0.1: 146 (194.6s)
+  hcp_3L1024_untrained   | layer_02  (P=11264, eigh) | mean_r=0.0380 | top10%=0.2304 | max=0.4589 | r>0.1: 148 (198.4s)
+  hcp_3L1024_untrained   | layer_03  (P=11264, eigh) | mean_r=0.0362 | top10%=0.2172 | max=0.4466 | r>0.1: 139 (197.5s)
+  hcp_3L1024_untrained   | layer_all (P=33792, chol) | mean_r=0.0361 | top10%=0.2261 | max=0.4593 | r>0.1: 145 (547.5s)
+
+--- Model: hcp_3L512 (4 layers) ---
+  hcp_3L512              | layer_01  (P= 5632, eigh) | mean_r=0.0367 | top10%=0.2243 | max=0.4582 | r>0.1: 145 (45.5s)
+  hcp_3L512              | layer_02  (P= 5632, eigh) | mean_r=0.0368 | top10%=0.2254 | max=0.4617 | r>0.1: 148 (45.7s)
+  hcp_3L512              | layer_03  (P= 5632, eigh) | mean_r=0.0385 | top10%=0.2251 | max=0.4627 | r>0.1: 148 (45.6s)
+  hcp_3L512              | layer_all (P=16896, eigh) | mean_r=0.0376 | top10%=0.2308 | max=0.4725 | r>0.1: 151 (402.6s)
+
+--- Model: hcp_3L512_untrained (4 layers) ---
+  hcp_3L512_untrained    | layer_01  (P= 5632, eigh) | mean_r=0.0375 | top10%=0.2276 | max=0.4535 | r>0.1: 148 (45.4s)
+  hcp_3L512_untrained    | layer_02  (P= 5632, eigh) | mean_r=0.0386 | top10%=0.2275 | max=0.4528 | r>0.1: 148 (45.8s)
+  hcp_3L512_untrained    | layer_03  (P= 5632, eigh) | mean_r=0.0356 | top10%=0.2161 | max=0.4423 | r>0.1: 141 (45.7s)
+  hcp_3L512_untrained    | layer_all (P=16896, eigh) | mean_r=0.0369 | top10%=0.2274 | max=0.4540 | r>0.1: 145 (399.5s)
+
+=== [3/3] Saving Results ===
+  CSV : /home/s6326521/Master-Research/Code/comparison_basemodel/results/phase1_ridge_3L1024/summary_table.csv
+  JSON: /home/s6326521/Master-Research/Code/comparison_basemodel/results/phase1_ridge_3L1024/encoding_results.json
+  NPZ : /home/s6326521/Master-Research/Code/comparison_basemodel/results/phase1_ridge_3L1024/encoding_r_per_electrode.npz
+[All Done in 56.0 min]
+
+=== [Step 4/4] Running Post-Hoc ROI Analysis (hcp_model=hcp_3L1024) ===
+=== [1/5] Loading Phase 1 Per-Electrode Results ===
+  Loaded 1268 electrodes and 5 models: ['fbank', 'hcp_3L1024', 'hcp_3L1024_untrained', 'hcp_3L512', 'hcp_3L512_untrained']
+
+=== [2/5] Assigning Anatomical ROIs (atlas_source=aal) ===
+  Loading AAL atlas (SPM12) ...
+
+Added README.md to /home/s6326521/nilearn_data
+
+
+Dataset created in /home/s6326521/nilearn_data/aal_SPM12
+
+Downloading data from https://www.gin.cnrs.fr/AAL_files/aal_for_SPM12.tar.gz ...
+ ...done. (5 seconds, 0 min)
+Extracting data from /home/s6326521/nilearn_data/aal_SPM12/a4f2a6316ec7f29f771edef840308edf/aal_for_SPM12.tar.gz..... done.
+
+  ROI Distribution [Atlas=aal] (Total=1268, Responsive Union [r>0.10]=157):
+    Early_Auditory  : total=   9 | responsive=  7 ( 77.8%)
+    STG             : total= 117 | responsive= 52 ( 44.4%)
+    MTG             : total= 179 | responsive= 24 ( 13.4%)
+    IFG             : total= 183 | responsive= 30 ( 16.4%)
+    SM              : total= 221 | responsive= 24 ( 10.9%)
+    IPL             : total=  88 | responsive=  4 (  4.5%)
+    Other           : total= 471 | responsive= 16 (  3.4%)
+
+=== [3/5] Computing ROI x Model x Layer Summary Tables ===
+
+  --- Key Comparison on Auditory-Responsive Union (r > 0.10) ---
+
+  [ROI: Early_Auditory (n=7)]
+    fbank                  | layer_00  | mean_r=0.2899 ± 0.0221 | med=0.3027 | max=0.3390
+    hcp_3L1024             | layer_01  | mean_r=0.3014 ± 0.0236 | med=0.3220 | max=0.3528
+    hcp_3L1024             | layer_02  | mean_r=0.3012 ± 0.0237 | med=0.3243 | max=0.3537
+    hcp_3L1024             | layer_03  | mean_r=0.3007 ± 0.0229 | med=0.3229 | max=0.3508
+    hcp_3L1024             | layer_all | mean_r=0.3071 ± 0.0239 | med=0.3322 | max=0.3579
+    hcp_3L1024_untrained   | layer_01  | mean_r=0.3106 ± 0.0238 | med=0.3283 | max=0.3627
+    hcp_3L1024_untrained   | layer_02  | mean_r=0.3098 ± 0.0236 | med=0.3249 | max=0.3627
+    hcp_3L1024_untrained   | layer_03  | mean_r=0.2986 ± 0.0225 | med=0.3132 | max=0.3515
+    hcp_3L1024_untrained   | layer_all | mean_r=0.3089 ± 0.0235 | med=0.3247 | max=0.3619
+    hcp_3L512              | layer_01  | mean_r=0.3044 ± 0.0232 | med=0.3267 | max=0.3554
+    hcp_3L512              | layer_02  | mean_r=0.3026 ± 0.0230 | med=0.3241 | max=0.3557
+    hcp_3L512              | layer_03  | mean_r=0.2991 ± 0.0225 | med=0.3191 | max=0.3499
+    hcp_3L512              | layer_all | mean_r=0.3090 ± 0.0234 | med=0.3322 | max=0.3573
+    hcp_3L512_untrained    | layer_01  | mean_r=0.3081 ± 0.0233 | med=0.3238 | max=0.3607
+    hcp_3L512_untrained    | layer_02  | mean_r=0.3050 ± 0.0228 | med=0.3174 | max=0.3590
+    hcp_3L512_untrained    | layer_03  | mean_r=0.2942 ± 0.0219 | med=0.3093 | max=0.3495
+    hcp_3L512_untrained    | layer_all | mean_r=0.3083 ± 0.0233 | med=0.3220 | max=0.3603
+
+  [ROI: STG (n=52)]
+    fbank                  | layer_00  | mean_r=0.1941 ± 0.0108 | med=0.1826 | max=0.3884
+    hcp_3L1024             | layer_01  | mean_r=0.2148 ± 0.0123 | med=0.1965 | max=0.4621
+    hcp_3L1024             | layer_02  | mean_r=0.2153 ± 0.0122 | med=0.1980 | max=0.4602
+    hcp_3L1024             | layer_03  | mean_r=0.2168 ± 0.0123 | med=0.2009 | max=0.4622
+    hcp_3L1024             | layer_all | mean_r=0.2210 ± 0.0126 | med=0.2039 | max=0.4748
+    hcp_3L1024_untrained   | layer_01  | mean_r=0.2193 ± 0.0123 | med=0.2019 | max=0.4621
+    hcp_3L1024_untrained   | layer_02  | mean_r=0.2200 ± 0.0123 | med=0.2022 | max=0.4589
+    hcp_3L1024_untrained   | layer_03  | mean_r=0.2040 ± 0.0124 | med=0.1963 | max=0.4280
+    hcp_3L1024_untrained   | layer_all | mean_r=0.2145 ± 0.0125 | med=0.1990 | max=0.4593
+    hcp_3L512              | layer_01  | mean_r=0.2148 ± 0.0122 | med=0.1966 | max=0.4582
+    hcp_3L512              | layer_02  | mean_r=0.2160 ± 0.0122 | med=0.1979 | max=0.4617
+    hcp_3L512              | layer_03  | mean_r=0.2159 ± 0.0123 | med=0.1982 | max=0.4627
+    hcp_3L512              | layer_all | mean_r=0.2213 ± 0.0126 | med=0.2025 | max=0.4725
+    hcp_3L512_untrained    | layer_01  | mean_r=0.2179 ± 0.0121 | med=0.2012 | max=0.4535
+    hcp_3L512_untrained    | layer_02  | mean_r=0.2179 ± 0.0121 | med=0.2026 | max=0.4528
+    hcp_3L512_untrained    | layer_03  | mean_r=0.2050 ± 0.0122 | med=0.1953 | max=0.4265
+    hcp_3L512_untrained    | layer_all | mean_r=0.2155 ± 0.0127 | med=0.2022 | max=0.4540
+
+  [ROI: EarlyAud_plus_STG (n=59)]
+    fbank                  | layer_00  | mean_r=0.2054 ± 0.0106 | med=0.1921 | max=0.3884
+    hcp_3L1024             | layer_01  | mean_r=0.2250 ± 0.0117 | med=0.2062 | max=0.4621
+    hcp_3L1024             | layer_02  | mean_r=0.2255 ± 0.0117 | med=0.2051 | max=0.4602
+    hcp_3L1024             | layer_03  | mean_r=0.2268 ± 0.0117 | med=0.2050 | max=0.4622
+    hcp_3L1024             | layer_all | mean_r=0.2312 ± 0.0120 | med=0.2092 | max=0.4748
+    hcp_3L1024_untrained   | layer_01  | mean_r=0.2301 ± 0.0118 | med=0.2149 | max=0.4621
+    hcp_3L1024_untrained   | layer_02  | mean_r=0.2307 ± 0.0118 | med=0.2143 | max=0.4589
+    hcp_3L1024_untrained   | layer_03  | mean_r=0.2152 ± 0.0119 | med=0.2042 | max=0.4280
+    hcp_3L1024_untrained   | layer_all | mean_r=0.2257 ± 0.0120 | med=0.2128 | max=0.4593
+    hcp_3L512              | layer_01  | mean_r=0.2254 ± 0.0117 | med=0.2072 | max=0.4582
+    hcp_3L512              | layer_02  | mean_r=0.2263 ± 0.0117 | med=0.2071 | max=0.4617
+    hcp_3L512              | layer_03  | mean_r=0.2258 ± 0.0116 | med=0.2054 | max=0.4627
+    hcp_3L512              | layer_all | mean_r=0.2317 ± 0.0120 | med=0.2095 | max=0.4725
+    hcp_3L512_untrained    | layer_01  | mean_r=0.2286 ± 0.0116 | med=0.2143 | max=0.4535
+    hcp_3L512_untrained    | layer_02  | mean_r=0.2282 ± 0.0115 | med=0.2133 | max=0.4528
+    hcp_3L512_untrained    | layer_03  | mean_r=0.2156 ± 0.0117 | med=0.2069 | max=0.4265
+    hcp_3L512_untrained    | layer_all | mean_r=0.2265 ± 0.0121 | med=0.2155 | max=0.4540
+
+  [ROI: MTG (n=24)]
+    fbank                  | layer_00  | mean_r=0.1908 ± 0.0182 | med=0.1625 | max=0.4104
+    hcp_3L1024             | layer_01  | mean_r=0.2201 ± 0.0203 | med=0.1981 | max=0.4458
+    hcp_3L1024             | layer_02  | mean_r=0.2206 ± 0.0204 | med=0.1986 | max=0.4481
+    hcp_3L1024             | layer_03  | mean_r=0.2212 ± 0.0203 | med=0.2041 | max=0.4476
+    hcp_3L1024             | layer_all | mean_r=0.2261 ± 0.0207 | med=0.2049 | max=0.4533
+    hcp_3L1024_untrained   | layer_01  | mean_r=0.2243 ± 0.0206 | med=0.2020 | max=0.4525
+    hcp_3L1024_untrained   | layer_02  | mean_r=0.2260 ± 0.0206 | med=0.2050 | max=0.4530
+    hcp_3L1024_untrained   | layer_03  | mean_r=0.2110 ± 0.0211 | med=0.1890 | max=0.4466
+    hcp_3L1024_untrained   | layer_all | mean_r=0.2220 ± 0.0209 | med=0.1976 | max=0.4546
+    hcp_3L512              | layer_01  | mean_r=0.2206 ± 0.0205 | med=0.1981 | max=0.4482
+    hcp_3L512              | layer_02  | mean_r=0.2208 ± 0.0204 | med=0.1990 | max=0.4492
+    hcp_3L512              | layer_03  | mean_r=0.2187 ± 0.0203 | med=0.2007 | max=0.4441
+    hcp_3L512              | layer_all | mean_r=0.2259 ± 0.0208 | med=0.2055 | max=0.4547
+    hcp_3L512_untrained    | layer_01  | mean_r=0.2221 ± 0.0204 | med=0.2002 | max=0.4494
+    hcp_3L512_untrained    | layer_02  | mean_r=0.2236 ± 0.0202 | med=0.2042 | max=0.4463
+    hcp_3L512_untrained    | layer_03  | mean_r=0.2118 ± 0.0206 | med=0.1868 | max=0.4423
+    hcp_3L512_untrained    | layer_all | mean_r=0.2229 ± 0.0209 | med=0.1991 | max=0.4540
+
+  [ROI: IFG (n=30)]
+    fbank                  | layer_00  | mean_r=0.1216 ± 0.0063 | med=0.1153 | max=0.1925
+    hcp_3L1024             | layer_01  | mean_r=0.1443 ± 0.0069 | med=0.1338 | max=0.2225
+    hcp_3L1024             | layer_02  | mean_r=0.1455 ± 0.0070 | med=0.1332 | max=0.2270
+    hcp_3L1024             | layer_03  | mean_r=0.1474 ± 0.0069 | med=0.1344 | max=0.2308
+    hcp_3L1024             | layer_all | mean_r=0.1495 ± 0.0071 | med=0.1366 | max=0.2318
+    hcp_3L1024_untrained   | layer_01  | mean_r=0.1462 ± 0.0073 | med=0.1386 | max=0.2276
+    hcp_3L1024_untrained   | layer_02  | mean_r=0.1488 ± 0.0072 | med=0.1404 | max=0.2312
+    hcp_3L1024_untrained   | layer_03  | mean_r=0.1424 ± 0.0068 | med=0.1302 | max=0.2241
+    hcp_3L1024_untrained   | layer_all | mean_r=0.1474 ± 0.0073 | med=0.1363 | max=0.2331
+    hcp_3L512              | layer_01  | mean_r=0.1438 ± 0.0069 | med=0.1342 | max=0.2227
+    hcp_3L512              | layer_02  | mean_r=0.1468 ± 0.0070 | med=0.1348 | max=0.2253
+    hcp_3L512              | layer_03  | mean_r=0.1487 ± 0.0069 | med=0.1356 | max=0.2300
+    hcp_3L512              | layer_all | mean_r=0.1504 ± 0.0071 | med=0.1382 | max=0.2326
+    hcp_3L512_untrained    | layer_01  | mean_r=0.1452 ± 0.0072 | med=0.1357 | max=0.2253
+    hcp_3L512_untrained    | layer_02  | mean_r=0.1462 ± 0.0071 | med=0.1363 | max=0.2267
+    hcp_3L512_untrained    | layer_03  | mean_r=0.1428 ± 0.0066 | med=0.1312 | max=0.2202
+    hcp_3L512_untrained    | layer_all | mean_r=0.1486 ± 0.0072 | med=0.1371 | max=0.2289
+
+  [ROI: SM (n=24)]
+    fbank                  | layer_00  | mean_r=0.1700 ± 0.0181 | med=0.1514 | max=0.3876
+    hcp_3L1024             | layer_01  | mean_r=0.1880 ± 0.0196 | med=0.1659 | max=0.4338
+    hcp_3L1024             | layer_02  | mean_r=0.1882 ± 0.0197 | med=0.1676 | max=0.4374
+    hcp_3L1024             | layer_03  | mean_r=0.1903 ± 0.0197 | med=0.1724 | max=0.4403
+    hcp_3L1024             | layer_all | mean_r=0.1931 ± 0.0201 | med=0.1724 | max=0.4476
+    hcp_3L1024_untrained   | layer_01  | mean_r=0.1918 ± 0.0200 | med=0.1694 | max=0.4410
+    hcp_3L1024_untrained   | layer_02  | mean_r=0.1930 ± 0.0199 | med=0.1731 | max=0.4406
+    hcp_3L1024_untrained   | layer_03  | mean_r=0.1804 ± 0.0197 | med=0.1573 | max=0.4350
+    hcp_3L1024_untrained   | layer_all | mean_r=0.1885 ± 0.0199 | med=0.1647 | max=0.4445
+    hcp_3L512              | layer_01  | mean_r=0.1880 ± 0.0196 | med=0.1657 | max=0.4351
+    hcp_3L512              | layer_02  | mean_r=0.1887 ± 0.0197 | med=0.1668 | max=0.4399
+    hcp_3L512              | layer_03  | mean_r=0.1886 ± 0.0198 | med=0.1700 | max=0.4408
+    hcp_3L512              | layer_all | mean_r=0.1935 ± 0.0201 | med=0.1712 | max=0.4494
+    hcp_3L512_untrained    | layer_01  | mean_r=0.1913 ± 0.0198 | med=0.1699 | max=0.4383
+    hcp_3L512_untrained    | layer_02  | mean_r=0.1901 ± 0.0199 | med=0.1701 | max=0.4355
+    hcp_3L512_untrained    | layer_03  | mean_r=0.1769 ± 0.0197 | med=0.1430 | max=0.4254
+    hcp_3L512_untrained    | layer_all | mean_r=0.1897 ± 0.0200 | med=0.1666 | max=0.4426
+
+  [ROI: Other (n=16)]
+    fbank                  | layer_00  | mean_r=0.1889 ± 0.0235 | med=0.1648 | max=0.3177
+    hcp_3L1024             | layer_01  | mean_r=0.2055 ± 0.0241 | med=0.1914 | max=0.3403
+    hcp_3L1024             | layer_02  | mean_r=0.2075 ± 0.0245 | med=0.1917 | max=0.3432
+    hcp_3L1024             | layer_03  | mean_r=0.2082 ± 0.0244 | med=0.1915 | max=0.3434
+    hcp_3L1024             | layer_all | mean_r=0.2127 ± 0.0250 | med=0.1948 | max=0.3537
+    hcp_3L1024_untrained   | layer_01  | mean_r=0.2152 ± 0.0258 | med=0.1981 | max=0.3618
+    hcp_3L1024_untrained   | layer_02  | mean_r=0.2164 ± 0.0255 | med=0.1968 | max=0.3616
+    hcp_3L1024_untrained   | layer_03  | mean_r=0.1997 ± 0.0238 | med=0.1741 | max=0.3499
+    hcp_3L1024_untrained   | layer_all | mean_r=0.2091 ± 0.0244 | med=0.1848 | max=0.3648
+    hcp_3L512              | layer_01  | mean_r=0.2077 ± 0.0244 | med=0.1918 | max=0.3432
+    hcp_3L512              | layer_02  | mean_r=0.2090 ± 0.0243 | med=0.1930 | max=0.3434
+    hcp_3L512              | layer_03  | mean_r=0.2093 ± 0.0242 | med=0.1935 | max=0.3444
+    hcp_3L512              | layer_all | mean_r=0.2147 ± 0.0251 | med=0.1962 | max=0.3549
+    hcp_3L512_untrained    | layer_01  | mean_r=0.2134 ± 0.0254 | med=0.1972 | max=0.3564
+    hcp_3L512_untrained    | layer_02  | mean_r=0.2127 ± 0.0249 | med=0.1969 | max=0.3510
+    hcp_3L512_untrained    | layer_03  | mean_r=0.1936 ± 0.0240 | med=0.1724 | max=0.3309
+    hcp_3L512_untrained    | layer_all | mean_r=0.2098 ± 0.0245 | med=0.1859 | max=0.3584
+
+=== [4/5] Running Paired Wilcoxon Tests with FDR Correction ===
+
+  --- Key Statistical Tests (EarlyAud_plus_STG, STG & ALL_RESPONSIVE) ---
+  [STG               n= 52] hcp_3L1024:layer_01 vs hcp_3L1024_untrained:layer_01 | Δr=-0.0045 | win= 11.5% | q=1.41e-06 *
+  [STG               n= 52] hcp_3L1024:layer_02 vs hcp_3L1024_untrained:layer_02 | Δr=-0.0048 | win= 15.4% | q=1.71e-06 *
+  [STG               n= 52] hcp_3L1024:layer_03 vs hcp_3L1024_untrained:layer_03 | Δr=+0.0128 | win= 82.7% | q=3.31e-07 *
+  [STG               n= 52] hcp_3L1024:layer_all vs hcp_3L1024_untrained:layer_all | Δr=+0.0064 | win= 63.5% | q=1.70e-03 *
+  [STG               n= 52] hcp_3L1024:layer_03 vs hcp_3L1024:layer_01   | Δr=+0.0020 | win= 73.1% | q=7.25e-03 *
+  [STG               n= 52] hcp_3L1024:layer_03 vs fbank:layer_00        | Δr=+0.0227 | win= 98.1% | q=2.14e-09 *
+  [STG               n= 52] hcp_3L1024:layer_all vs fbank:layer_00       | Δr=+0.0269 | win=100.0% | q=2.14e-09 *
+  [EarlyAud_plus_STG n= 59] hcp_3L1024:layer_01 vs hcp_3L1024_untrained:layer_01 | Δr=-0.0051 | win= 10.2% | q=1.47e-07 *
+  [EarlyAud_plus_STG n= 59] hcp_3L1024:layer_02 vs hcp_3L1024_untrained:layer_02 | Δr=-0.0052 | win= 15.3% | q=2.16e-07 *
+  [EarlyAud_plus_STG n= 59] hcp_3L1024:layer_03 vs hcp_3L1024_untrained:layer_03 | Δr=+0.0115 | win= 79.7% | q=3.18e-07 *
+  [EarlyAud_plus_STG n= 59] hcp_3L1024:layer_all vs hcp_3L1024_untrained:layer_all | Δr=+0.0054 | win= 59.3% | q=7.15e-03 *
+  [EarlyAud_plus_STG n= 59] hcp_3L1024:layer_03 vs hcp_3L1024:layer_01   | Δr=+0.0017 | win= 67.8% | q=1.88e-02 *
+  [EarlyAud_plus_STG n= 59] hcp_3L1024:layer_03 vs fbank:layer_00        | Δr=+0.0213 | win= 98.3% | q=1.85e-10 *
+  [EarlyAud_plus_STG n= 59] hcp_3L1024:layer_all vs fbank:layer_00       | Δr=+0.0257 | win=100.0% | q=1.85e-10 *
+  [ALL_RESPONSIVE    n=157] hcp_3L1024:layer_01 vs hcp_3L1024_untrained:layer_01 | Δr=-0.0047 | win= 14.0% | q=4.11e-18 *
+  [ALL_RESPONSIVE    n=157] hcp_3L1024:layer_02 vs hcp_3L1024_untrained:layer_02 | Δr=-0.0053 | win= 12.7% | q=1.97e-18 *
+  [ALL_RESPONSIVE    n=157] hcp_3L1024:layer_03 vs hcp_3L1024_untrained:layer_03 | Δr=+0.0096 | win= 79.0% | q=2.46e-16 *
+  [ALL_RESPONSIVE    n=157] hcp_3L1024:layer_all vs hcp_3L1024_untrained:layer_all | Δr=+0.0045 | win= 62.4% | q=1.30e-06 *
+  [ALL_RESPONSIVE    n=157] hcp_3L1024:layer_03 vs hcp_3L1024:layer_01   | Δr=+0.0023 | win= 69.4% | q=1.30e-06 *
+  [ALL_RESPONSIVE    n=157] hcp_3L1024:layer_03 vs fbank:layer_00        | Δr=+0.0233 | win= 98.1% | q=2.20e-25 *
+  [ALL_RESPONSIVE    n=157] hcp_3L1024:layer_all vs fbank:layer_00       | Δr=+0.0269 | win= 98.7% | q=3.63e-25 *
+
+=== [5/5] Generating Figures ===
+  Saved: /home/s6326521/Master-Research/Code/comparison_basemodel/results/phase1_roi_analysis_3L1024/fig1_layer_profiles_by_roi.png
+  Saved: /home/s6326521/Master-Research/Code/comparison_basemodel/results/phase1_roi_analysis_3L1024/fig2_roi_model_comparison_bar.png
+  Saved: /home/s6326521/Master-Research/Code/comparison_basemodel/results/phase1_roi_analysis_3L1024/fig3_hcp_advantage_scatter.png
+  Saved: /home/s6326521/Master-Research/Code/comparison_basemodel/results/phase1_roi_analysis_3L1024/fig4_brain_maps.png
+
+[All Done] ROI analysis saved to: /home/s6326521/Master-Research/Code/comparison_basemodel/results/phase1_roi_analysis_3L1024
+
+============================================================
+Phase 1 (3x1024) Slurm Job Completed : 20261219_200409
+Summary CSV            : /home/s6326521/Master-Research/Code/comparison_basemodel/results/phase1_ridge_3L1024/summary_table.csv
+Full Results JSON      : /home/s6326521/Master-Research/Code/comparison_basemodel/results/phase1_ridge_3L1024/encoding_results.json
+Per-Electrode NPZ      : /home/s6326521/Master-Research/Code/comparison_basemodel/results/phase1_ridge_3L1024/encoding_r_per_electrode.npz
+ROI Summary CSV        : /home/s6326521/Master-Research/Code/comparison_basemodel/results/phase1_roi_analysis_3L1024/roi_model_summary.csv
+Statistical Tests CSV  : /home/s6326521/Master-Research/Code/comparison_basemodel/results/phase1_roi_analysis_3L1024/statistical_tests.csv
+============================================================
