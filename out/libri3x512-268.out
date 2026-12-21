@@ -1,0 +1,33 @@
+============================================================
+Slurm Job ID     : 268
+Node             : dnn01
+Started          : 20261221_114349
+VIRTUAL_ENV      : /home/s6326521/Master-Research/.venv
+Python           : /home/s6326521/Master-Research/.venv/bin/python3
+MODEL_ARCH       : 3L512 (layers=3, hidden=512)
+DATA_SUBSET      : 10h (max_train_hours=10.0, dev=2.0h)
+MODEL_TAG        : hcp_3L512_libri_10h
+LIBRI_ROOT       : /home/s6326521/Master-Research/Code/HP_E-prop/data/raw/librispeech/LibriSpeech
+DATA_DIR         : /home/s6326521/Master-Research/Code/HP_E-prop/data/processed/librispeech_10h
+SAVE_PREFIX      : /home/s6326521/Master-Research/Code/HP_E-prop/runs/hcp_eprop_3L512_libri_10h_cpc_intra_10ep_20261221_114349
+ECOG_DIR         : /home/s6326521/Master-Research/Code/comparison_basemodel/data/processed/podcast_ecog_50hz
+AUDIO_WAV        : /home/s6326521/Master-Research/Code/comparison_basemodel/data/processed/podcast_ecog_50hz/podcast_16k.wav
+RIDGE_OUT_DIR    : /home/s6326521/Master-Research/Code/comparison_basemodel/results/phase1_ridge_hcp_3L512_libri_10h
+BASE_MERGED_NPZ  : /home/s6326521/Master-Research/Code/comparison_basemodel/results/phase1_ridge_merged_hcp_6L512_libri_10h_tuned/encoding_r_per_electrode.npz
+ROI_OUT_DIR      : /home/s6326521/Master-Research/Code/comparison_basemodel/results/phase1_roi_analysis_merged_hcp_3L512_libri_10h
+SKIP_TRAIN       : 0 | RUN_ECOG: 1
+Epochs / BS / LR : 10 / 32 / 0.0002 (decay 0.5 every 4ep)
+CPC horizons     : 4,6,8;6,9,12;8,12,16
+CPC neg          : intra=32, guard=4, buf=96 (no_cross_neg)
+Tau mem / alif   : [10.0, 80.0] / [100.0, 500.0] ms
+============================================================
+name, memory.total [MiB], memory.free [MiB]
+NVIDIA RTX PRO 6000 Blackwell Workstation Edition, 97887 MiB, 97075 MiB
+
+=== [Step 1/5] Preprocessing LibriSpeech (10h) ===
+  [SKIP] Preprocessed LibriSpeech already exists: /home/s6326521/Master-Research/Code/HP_E-prop/data/processed/librispeech_10h
+
+=== [Step 2/5] Stage-1 Training: hcp_3L512_libri_10h ===
+Initializing 3-layer HCP E-prop on cuda | loss=cpc(target=hierarchical, horizons=((4, 6, 8), (6, 9, 12), (8, 12, 16)), tau=0.1, neg_intra=32, guard=4, buf=96, cross_neg=False, static_only=False) | mode=symmetric(B=W_top^T) | w_bottom=trainable | w_top_init=1 | feature=fbank (dim=123, scale=1) | sizes=(512, 512, 512) | rec_sparsity=0.9 | alif_ratios=[0.5, 0.65, 0.8] | tau_mem=[10.0, 28.3, 80.0] | tau_alif=[100.0, 223.6, 500.0] | tau_r=[2.0, 2.0, 2.0] | tau_d=[5.0, 5.0, 5.0] | update=10ms | batch_size=32 | lr=0.0002, c_reg=10.0, f_target=30.0Hz | save_dir=/home/s6326521/Master-Research/Code/HP_E-prop/runs/hcp_eprop_3L512_libri_10h_cpc_intra_10ep_20261221_114349_20261221_114349
+  Epoch 01 [0050/0169] (30.13s/b) | E0:1.4965 | E1:2.8225 | E2:3.3827 | Acc(L1:59.7%, L2:24.3%, L3:9.1%) | Reg:1.11561 | FR[Hz](L1:8.0, L2:29.6, L3:1.9)
+  Epoch 01 [0100/0169] (30.04s/b) | E0:1.3507 | E1:2.7483 | E2:3.3085 | Acc(L1:63.3%, L2:25.5%, L3:12.3%) | Reg:1.11894 | FR[Hz](L1:8.8, L2:29.7, L3:1.5)
