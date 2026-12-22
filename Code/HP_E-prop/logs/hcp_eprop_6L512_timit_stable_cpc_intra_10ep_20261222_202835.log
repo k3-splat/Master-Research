@@ -1,0 +1,19 @@
+============================================================
+Host             : keitaro-sunagawa-MS-7E06
+Started          : 20261222_202835
+CONDA_DEFAULT_ENV: podcastECoG
+Python           : /home/keitaro-sunagawa/anaconda3/envs/podcastECoG/bin/python3
+DATA_DIR         : /home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/data/processed/timit_v1
+SAVE_PREFIX      : /home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/runs/hcp_eprop_6L512_timit_stable_cpc_intra_10ep_20261222_202835
+Arch             : 6L512
+Epochs / BS / LR : 10 / 16 / 0.0002 (decay 0.5 every 5ep)
+Update / W_top   : update_interval=100.0 ms | w_top_init_scale=0.1
+CPC horizons     : 4,6,8;6,9,12;8,12,16;10,15,20;12,18,24;16,24,32 (intra=32, guard=4, buf=128)
+Tau mem / alif   : [10.0, 60.0] / [100.0, 450.0] ms
+============================================================
+PyTorch 2.4.1+cu124 | CUDA: True | Device: NVIDIA GeForce RTX 4060 Ti
+name, memory.total [MiB], memory.free [MiB]
+NVIDIA GeForce RTX 4060 Ti, 16380 MiB, 14815 MiB
+
+=== [Step 1/2] Stage-1 Training: 6L512 TIMIT Stable (10ep) ===
+Initializing 6-layer HCP E-prop on cuda | loss=cpc(target=hierarchical, horizons=((4, 6, 8), (6, 9, 12), (8, 12, 16), (10, 15, 20), (12, 18, 24), (16, 24, 32)), tau=0.1, neg_intra=32, guard=4, buf=128, cross_neg=False, static_only=False) | mode=symmetric(B=W_top^T) | w_bottom=trainable | w_top_init=0.1 | feature=fbank (dim=123, scale=1) | sizes=(512, 512, 512, 512, 512, 512) | rec_sparsity=0.9 | alif_ratios=[0.5, 0.56, 0.62, 0.68, 0.74, 0.8] | tau_mem=[10.0, 14.3, 20.5, 29.3, 41.9, 60.0] | tau_alif=[100.0, 135.1, 182.5, 246.6, 333.1, 450.0] | tau_r=[2.0, 2.0, 2.0, 2.0, 2.0, 2.0] | tau_d=[5.0, 5.0, 5.0, 5.0, 5.0, 5.0] | update=100ms | batch_size=16 | lr=0.0002, c_reg=10.0, f_target=30.0Hz | save_dir=/home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/runs/hcp_eprop_6L512_timit_stable_cpc_intra_10ep_20261222_202835_20261222_202837

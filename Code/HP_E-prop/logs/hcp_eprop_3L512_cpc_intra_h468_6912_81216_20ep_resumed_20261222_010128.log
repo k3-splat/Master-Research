@@ -1,0 +1,102 @@
+============================================================
+Host             : keitaro-sunagawa-MS-7E06
+Started          : 20261222_010128
+CONDA_DEFAULT_ENV: podcastECoG
+Python           : /home/keitaro-sunagawa/anaconda3/envs/podcastECoG/bin/python3
+DATA_DIR         : /home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/data/processed/timit_v1
+RESUME_CKPT      : /home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/runs/hcp_eprop_3L512_cpc_intra_h468_6912_81216_10ep_20261216_174859/last_model.pt
+SAVE_PREFIX      : /home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/runs/hcp_eprop_3L512_cpc_intra_h468_6912_81216_20ep_resumed_20261222_010128
+Target Epochs    : 20 (from ep10 -> ep20)
+BS / LR          : 16 / 0.0002 (decay 0.5 every 5ep)
+Update / W_top   : update_interval=100.0 ms | w_top_init_scale=0.1
+Tau mem / alif   : [10.0, 40.0] / [100.0, 300.0] ms
+RUN_CTC_EVAL     : 1 (epochs=80)
+============================================================
+PyTorch 2.4.1+cu124 | CUDA available: True | Device: NVIDIA GeForce RTX 4060 Ti
+name, memory.total [MiB], memory.free [MiB]
+NVIDIA GeForce RTX 4060 Ti, 16380 MiB, 15947 MiB
+
+=== [Step 1/2] Resuming Stage-1 Training: 3L512 TIMIT (target=20ep) ===
+Initializing 3-layer HCP E-prop on cuda | loss=cpc(target=hierarchical, horizons=((4, 6, 8), (6, 9, 12), (8, 12, 16)), tau=0.1, neg_intra=32, guard=4, buf=96, cross_neg=False, static_only=False) | mode=symmetric(B=W_top^T) | w_bottom=trainable | w_top_init=0.1 | feature=fbank (dim=123, scale=1) | sizes=(512, 512, 512) | rec_sparsity=0.9 | alif_ratios=[0.5, 0.65, 0.8] | tau_mem=[10.0, 20.0, 40.0] | tau_alif=[100.0, 173.2, 300.0] | tau_r=[2.0, 2.0, 2.0] | tau_d=[5.0, 5.0, 5.0] | update=100ms | batch_size=16 | lr=0.0002, c_reg=10.0, f_target=30.0Hz | save_dir=/home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/runs/hcp_eprop_3L512_cpc_intra_h468_6912_81216_20ep_resumed_20261222_010128
+[Resumed] /home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/runs/hcp_eprop_3L512_cpc_intra_h468_6912_81216_10ep_20261216_174859/last_model.pt (starting from epoch 11, best_metric=0.98280)
+[LR Decay] Epoch 11 -> lr=5e-05
+  Epoch 11 [0050/0231] (26.60s/b) | E0:0.7644 | E1:0.7216 | E2:1.0248 | Acc(L1:79.4%, L2:79.7%, L3:71.5%) | Reg:0.51715 | FR[Hz](L1:35.3, L2:30.2, L3:27.5)
+  Epoch 11 [0100/0231] (27.18s/b) | E0:0.8228 | E1:0.7946 | E2:1.0999 | Acc(L1:77.9%, L2:77.6%, L3:69.2%) | Reg:0.50858 | FR[Hz](L1:35.1, L2:30.3, L3:27.0)
+  Epoch 11 [0150/0231] (27.35s/b) | E0:0.7933 | E1:0.7834 | E2:1.0727 | Acc(L1:78.7%, L2:78.3%, L3:70.0%) | Reg:0.46851 | FR[Hz](L1:35.3, L2:30.4, L3:27.4)
+  Epoch 11 [0200/0231] (27.38s/b) | E0:0.8762 | E1:0.8615 | E2:1.1442 | Acc(L1:76.1%, L2:76.0%, L3:68.5%) | Reg:0.60293 | FR[Hz](L1:35.8, L2:30.2, L3:27.0)
+  Epoch 11 [0231/0231] (27.41s/b) | E0:0.7759 | E1:0.8022 | E2:1.0830 | Acc(L1:79.1%, L2:77.6%, L3:69.9%) | Reg:0.49170 | FR[Hz](L1:35.6, L2:30.4, L3:27.1)
+Epoch 11/20 (106.2 min) | Train E0:0.8198, E1:0.8014, E2:1.1114, Acc(L1:77.7%, L2:77.5%, L3:68.9%), Reg:0.51066, FR[Hz](L1:35.6, L2:30.4, L3:27.2) | Dev E0:0.8203, E1:0.8477, E2:1.1680, Acc(L1:77.7%, L2:76.0%, L3:67.4%) [BEST]
+  Epoch 12 [0050/0231] (27.51s/b) | E0:0.7373 | E1:0.6985 | E2:0.9526 | Acc(L1:80.3%, L2:80.6%, L3:73.3%) | Reg:0.51106 | FR[Hz](L1:36.0, L2:30.8, L3:27.8)
+  Epoch 12 [0100/0231] (27.47s/b) | E0:0.7642 | E1:0.7423 | E2:1.0600 | Acc(L1:79.2%, L2:78.7%, L3:70.5%) | Reg:0.50027 | FR[Hz](L1:36.0, L2:31.0, L3:27.4)
+  Epoch 12 [0150/0231] (27.56s/b) | E0:0.8009 | E1:0.8186 | E2:1.1381 | Acc(L1:78.3%, L2:76.8%, L3:67.6%) | Reg:0.50795 | FR[Hz](L1:35.3, L2:30.5, L3:27.2)
+  Epoch 12 [0200/0231] (27.54s/b) | E0:0.8486 | E1:0.8412 | E2:1.1281 | Acc(L1:77.0%, L2:76.2%, L3:68.5%) | Reg:0.58286 | FR[Hz](L1:35.8, L2:30.6, L3:27.4)
+  Epoch 12 [0231/0231] (27.50s/b) | E0:0.8385 | E1:0.8438 | E2:1.1580 | Acc(L1:76.9%, L2:76.4%, L3:67.4%) | Reg:0.48535 | FR[Hz](L1:35.6, L2:30.1, L3:26.6)
+Epoch 12/20 (106.6 min) | Train E0:0.8129, E1:0.7937, E2:1.0971, Acc(L1:77.9%, L2:77.7%, L3:69.3%), Reg:0.50757, FR[Hz](L1:35.6, L2:30.4, L3:27.2) | Dev E0:0.8240, E1:0.8442, E2:1.1706, Acc(L1:77.6%, L2:76.1%, L3:67.5%)
+  Epoch 13 [0050/0231] (27.39s/b) | E0:0.7802 | E1:0.6909 | E2:0.9034 | Acc(L1:78.6%, L2:80.7%, L3:74.4%) | Reg:0.52098 | FR[Hz](L1:34.9, L2:30.6, L3:27.8)
+  Epoch 13 [0100/0231] (27.75s/b) | E0:0.7771 | E1:0.7432 | E2:1.0141 | Acc(L1:78.7%, L2:79.4%, L3:71.4%) | Reg:0.47086 | FR[Hz](L1:35.3, L2:30.4, L3:27.5)
+  Epoch 13 [0150/0231] (27.60s/b) | E0:0.8178 | E1:0.8432 | E2:1.1094 | Acc(L1:77.6%, L2:76.6%, L3:68.9%) | Reg:0.55587 | FR[Hz](L1:34.6, L2:30.6, L3:27.3)
+  Epoch 13 [0200/0231] (27.61s/b) | E0:0.8207 | E1:0.7648 | E2:1.0736 | Acc(L1:77.2%, L2:78.7%, L3:70.2%) | Reg:0.50099 | FR[Hz](L1:35.5, L2:30.4, L3:27.0)
+  Epoch 13 [0231/0231] (27.52s/b) | E0:0.7458 | E1:0.7870 | E2:1.0938 | Acc(L1:79.9%, L2:77.7%, L3:69.9%) | Reg:0.48570 | FR[Hz](L1:34.9, L2:30.2, L3:27.2)
+Epoch 13/20 (106.7 min) | Train E0:0.8074, E1:0.7873, E2:1.0871, Acc(L1:78.1%, L2:77.9%, L3:69.6%), Reg:0.50834, FR[Hz](L1:35.6, L2:30.5, L3:27.1) | Dev E0:0.8268, E1:0.8428, E2:1.1682, Acc(L1:77.5%, L2:76.2%, L3:67.4%)
+  Epoch 14 [0050/0231] (27.56s/b) | E0:0.8137 | E1:0.7655 | E2:1.0372 | Acc(L1:77.9%, L2:78.5%, L3:71.1%) | Reg:0.47882 | FR[Hz](L1:36.0, L2:30.4, L3:26.6)
+  Epoch 14 [0100/0231] (27.56s/b) | E0:0.6967 | E1:0.7221 | E2:1.0544 | Acc(L1:81.4%, L2:80.1%, L3:70.1%) | Reg:0.48069 | FR[Hz](L1:35.5, L2:30.6, L3:27.5)
+  Epoch 14 [0150/0231] (27.54s/b) | E0:0.8131 | E1:0.7817 | E2:1.0584 | Acc(L1:78.2%, L2:78.5%, L3:71.0%) | Reg:0.51774 | FR[Hz](L1:35.8, L2:30.7, L3:27.4)
+  Epoch 14 [0200/0231] (27.38s/b) | E0:0.7655 | E1:0.7625 | E2:1.0815 | Acc(L1:79.2%, L2:78.5%, L3:69.4%) | Reg:0.48350 | FR[Hz](L1:36.1, L2:30.6, L3:27.0)
+  Epoch 14 [0231/0231] (27.30s/b) | E0:0.7853 | E1:0.7258 | E2:1.0130 | Acc(L1:78.6%, L2:79.8%, L3:71.9%) | Reg:0.50348 | FR[Hz](L1:35.6, L2:30.6, L3:27.0)
+Epoch 14/20 (105.8 min) | Train E0:0.8019, E1:0.7811, E2:1.0787, Acc(L1:78.2%, L2:78.1%, L3:69.9%), Reg:0.50693, FR[Hz](L1:35.6, L2:30.5, L3:27.1) | Dev E0:0.8111, E1:0.8349, E2:1.1478, Acc(L1:78.0%, L2:76.5%, L3:68.1%) [BEST]
+  Epoch 15 [0050/0231] (27.10s/b) | E0:0.8102 | E1:0.7975 | E2:1.0921 | Acc(L1:77.8%, L2:77.6%, L3:69.0%) | Reg:0.50135 | FR[Hz](L1:35.7, L2:30.2, L3:26.9)
+  Epoch 15 [0100/0231] (27.01s/b) | E0:0.8314 | E1:0.7916 | E2:1.1143 | Acc(L1:77.6%, L2:78.1%, L3:68.7%) | Reg:0.48109 | FR[Hz](L1:35.4, L2:30.5, L3:26.8)
+  Epoch 15 [0150/0231] (27.33s/b) | E0:0.8145 | E1:0.7920 | E2:1.1354 | Acc(L1:78.4%, L2:78.2%, L3:68.2%) | Reg:0.51442 | FR[Hz](L1:35.6, L2:31.0, L3:27.2)
+  Epoch 15 [0200/0231] (27.39s/b) | E0:0.7568 | E1:0.7433 | E2:1.0324 | Acc(L1:79.6%, L2:79.2%, L3:71.7%) | Reg:0.49006 | FR[Hz](L1:35.7, L2:30.8, L3:27.4)
+  Epoch 15 [0231/0231] (27.42s/b) | E0:0.7314 | E1:0.6953 | E2:0.9856 | Acc(L1:80.3%, L2:80.6%, L3:72.5%) | Reg:0.52642 | FR[Hz](L1:35.6, L2:30.5, L3:27.2)
+Epoch 15/20 (106.3 min) | Train E0:0.7963, E1:0.7770, E2:1.0691, Acc(L1:78.4%, L2:78.2%, L3:70.1%), Reg:0.50637, FR[Hz](L1:35.6, L2:30.5, L3:27.1) | Dev E0:0.8027, E1:0.8333, E2:1.1444, Acc(L1:78.2%, L2:76.5%, L3:68.0%) [BEST]
+[LR Decay] Epoch 16 -> lr=2.5e-05
+  Epoch 16 [0050/0231] (27.94s/b) | E0:0.7957 | E1:0.7430 | E2:1.0525 | Acc(L1:77.6%, L2:78.9%, L3:69.9%) | Reg:0.50929 | FR[Hz](L1:35.8, L2:30.6, L3:27.3)
+  Epoch 16 [0100/0231] (27.80s/b) | E0:0.8179 | E1:0.7633 | E2:1.0240 | Acc(L1:78.2%, L2:78.5%, L3:71.2%) | Reg:0.49750 | FR[Hz](L1:35.4, L2:30.4, L3:27.4)
+  Epoch 16 [0150/0231] (27.59s/b) | E0:0.7352 | E1:0.7011 | E2:0.9952 | Acc(L1:80.5%, L2:80.4%, L3:72.5%) | Reg:0.49659 | FR[Hz](L1:35.6, L2:30.6, L3:27.3)
+  Epoch 16 [0200/0231] (27.51s/b) | E0:0.7893 | E1:0.7774 | E2:1.0102 | Acc(L1:78.6%, L2:78.5%, L3:71.4%) | Reg:0.52137 | FR[Hz](L1:35.1, L2:30.3, L3:27.1)
+  Epoch 16 [0231/0231] (27.34s/b) | E0:0.7602 | E1:0.7628 | E2:1.0469 | Acc(L1:79.2%, L2:78.7%, L3:70.6%) | Reg:0.50360 | FR[Hz](L1:35.1, L2:30.4, L3:27.3)
+Epoch 16/20 (106.0 min) | Train E0:0.7840, E1:0.7604, E2:1.0423, Acc(L1:78.7%, L2:78.6%, L3:70.9%), Reg:0.50591, FR[Hz](L1:35.5, L2:30.6, L3:27.2) | Dev E0:0.7977, E1:0.8240, E2:1.1315, Acc(L1:78.3%, L2:76.8%, L3:68.5%) [BEST]
+  Epoch 17 [0050/0231] (27.80s/b) | E0:0.7227 | E1:0.7016 | E2:0.9860 | Acc(L1:80.4%, L2:80.6%, L3:72.7%) | Reg:0.49297 | FR[Hz](L1:35.8, L2:30.7, L3:27.2)
+  Epoch 17 [0100/0231] (27.18s/b) | E0:0.7766 | E1:0.7285 | E2:0.9891 | Acc(L1:78.9%, L2:79.5%, L3:71.7%) | Reg:0.49376 | FR[Hz](L1:35.5, L2:30.6, L3:27.4)
+  Epoch 17 [0150/0231] (27.30s/b) | E0:0.8496 | E1:0.8110 | E2:1.0369 | Acc(L1:77.0%, L2:77.2%, L3:70.8%) | Reg:0.48251 | FR[Hz](L1:34.6, L2:30.2, L3:26.9)
+  Epoch 17 [0200/0231] (27.34s/b) | E0:0.7927 | E1:0.7710 | E2:1.0495 | Acc(L1:78.6%, L2:78.3%, L3:70.1%) | Reg:0.49497 | FR[Hz](L1:35.8, L2:30.7, L3:27.3)
+  Epoch 17 [0231/0231] (27.37s/b) | E0:0.8766 | E1:0.8040 | E2:1.0573 | Acc(L1:76.1%, L2:77.1%, L3:70.1%) | Reg:0.46932 | FR[Hz](L1:36.3, L2:30.6, L3:27.1)
+Epoch 17/20 (106.1 min) | Train E0:0.7811, E1:0.7567, E2:1.0340, Acc(L1:78.8%, L2:78.7%, L3:71.1%), Reg:0.50524, FR[Hz](L1:35.6, L2:30.7, L3:27.3) | Dev E0:0.7980, E1:0.8254, E2:1.1337, Acc(L1:78.2%, L2:76.7%, L3:68.4%)
+  Epoch 18 [0050/0231] (26.67s/b) | E0:0.7842 | E1:0.7385 | E2:0.9521 | Acc(L1:79.1%, L2:78.9%, L3:72.8%) | Reg:0.48527 | FR[Hz](L1:35.1, L2:30.6, L3:27.4)
+  Epoch 18 [0100/0231] (27.14s/b) | E0:0.7894 | E1:0.7687 | E2:1.0803 | Acc(L1:78.7%, L2:78.3%, L3:70.0%) | Reg:0.49251 | FR[Hz](L1:36.0, L2:30.9, L3:27.5)
+  Epoch 18 [0150/0231] (27.19s/b) | E0:0.7807 | E1:0.7569 | E2:1.0820 | Acc(L1:78.7%, L2:78.7%, L3:70.1%) | Reg:0.50234 | FR[Hz](L1:35.7, L2:30.4, L3:27.1)
+  Epoch 18 [0200/0231] (27.38s/b) | E0:0.7924 | E1:0.7734 | E2:1.0238 | Acc(L1:78.2%, L2:78.1%, L3:71.4%) | Reg:0.48218 | FR[Hz](L1:35.5, L2:30.8, L3:27.5)
+  Epoch 18 [0231/0231] (27.38s/b) | E0:0.8202 | E1:0.7586 | E2:1.0481 | Acc(L1:77.3%, L2:78.6%, L3:70.4%) | Reg:0.49598 | FR[Hz](L1:35.2, L2:30.7, L3:26.9)
+Epoch 18/20 (106.1 min) | Train E0:0.7794, E1:0.7532, E2:1.0294, Acc(L1:78.8%, L2:78.9%, L3:71.2%), Reg:0.50417, FR[Hz](L1:35.5, L2:30.7, L3:27.2) | Dev E0:0.7998, E1:0.8224, E2:1.1242, Acc(L1:78.2%, L2:76.8%, L3:68.6%) [BEST]
+  Epoch 19 [0050/0231] (27.13s/b) | E0:0.8596 | E1:0.8381 | E2:1.1094 | Acc(L1:76.5%, L2:76.4%, L3:68.7%) | Reg:0.49281 | FR[Hz](L1:35.5, L2:30.7, L3:27.0)
+  Epoch 19 [0100/0231] (27.14s/b) | E0:0.7720 | E1:0.6849 | E2:0.9350 | Acc(L1:79.7%, L2:80.7%, L3:73.4%) | Reg:0.49584 | FR[Hz](L1:35.5, L2:30.7, L3:27.3)
+  Epoch 19 [0150/0231] (27.34s/b) | E0:0.8392 | E1:0.7684 | E2:1.0294 | Acc(L1:76.6%, L2:78.2%, L3:71.2%) | Reg:0.49751 | FR[Hz](L1:36.3, L2:30.7, L3:27.1)
+  Epoch 19 [0200/0231] (27.37s/b) | E0:0.8427 | E1:0.8263 | E2:1.1516 | Acc(L1:76.9%, L2:76.9%, L3:67.7%) | Reg:0.47334 | FR[Hz](L1:36.5, L2:31.1, L3:27.4)
+  Epoch 19 [0231/0231] (27.45s/b) | E0:0.7840 | E1:0.7359 | E2:0.9819 | Acc(L1:79.0%, L2:79.4%, L3:72.6%) | Reg:0.49547 | FR[Hz](L1:35.3, L2:30.6, L3:27.2)
+Epoch 19/20 (106.4 min) | Train E0:0.7772, E1:0.7517, E2:1.0254, Acc(L1:78.9%, L2:78.9%, L3:71.3%), Reg:0.50498, FR[Hz](L1:35.5, L2:30.7, L3:27.3) | Dev E0:0.7946, E1:0.8176, E2:1.1210, Acc(L1:78.3%, L2:76.9%, L3:68.8%) [BEST]
+  Epoch 20 [0050/0231] (28.06s/b) | E0:0.7362 | E1:0.7113 | E2:1.0323 | Acc(L1:80.1%, L2:80.2%, L3:71.3%) | Reg:0.48983 | FR[Hz](L1:35.5, L2:30.9, L3:27.4)
+  Epoch 20 [0100/0231] (27.44s/b) | E0:0.7221 | E1:0.7293 | E2:1.0057 | Acc(L1:80.3%, L2:79.6%, L3:72.3%) | Reg:0.50073 | FR[Hz](L1:35.4, L2:30.7, L3:27.0)
+  Epoch 20 [0150/0231] (28.59s/b) | E0:0.7511 | E1:0.7662 | E2:1.0940 | Acc(L1:79.2%, L2:78.1%, L3:68.8%) | Reg:0.47207 | FR[Hz](L1:36.1, L2:30.7, L3:26.8)
+  Epoch 20 [0200/0231] (29.30s/b) | E0:0.7505 | E1:0.7413 | E2:1.0311 | Acc(L1:80.1%, L2:78.9%, L3:71.1%) | Reg:0.54855 | FR[Hz](L1:35.1, L2:30.6, L3:27.3)
+  Epoch 20 [0231/0231] (29.77s/b) | E0:0.7602 | E1:0.7389 | E2:1.0093 | Acc(L1:79.0%, L2:78.7%, L3:71.6%) | Reg:0.50841 | FR[Hz](L1:35.8, L2:30.5, L3:27.0)
+Epoch 20/20 (115.7 min) | Train E0:0.7748, E1:0.7481, E2:1.0208, Acc(L1:79.0%, L2:79.0%, L3:71.5%), Reg:0.50438, FR[Hz](L1:35.6, L2:30.7, L3:27.2) | Dev E0:0.7989, E1:0.8195, E2:1.1235, Acc(L1:78.2%, L2:76.9%, L3:68.7%)
+
+Training finished. Best model saved to: /home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/runs/hcp_eprop_3L512_cpc_intra_h468_6912_81216_20ep_resumed_20261222_010128/best_model.pt
+  Resolved BEST_CKPT: /home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/runs/hcp_eprop_3L512_cpc_intra_h468_6912_81216_20ep_resumed_20261222_010128/best_model.pt
+
+=== [Step 2/2] Running TIMIT CTC Evaluations ===
+--- [2-1] Linear Readout (layers=all, pool=mean, ema=0.7) ---
+Traceback (most recent call last):
+  File "/home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/src/eval_ctc_z_bar_bar.py", line 1158, in <module>
+    main()
+  File "/home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/src/eval_ctc_z_bar_bar.py", line 753, in main
+    hp_model.load_state_dict(ckpt["model_state_dict"])
+  File "/home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/src/model.py", line 499, in load_state_dict
+    return super().load_state_dict(remapped, strict=strict, assign=assign)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/keitaro-sunagawa/anaconda3/envs/podcastECoG/lib/python3.12/site-packages/torch/nn/modules/module.py", line 2215, in load_state_dict
+    raise RuntimeError('Error(s) in loading state_dict for {}:\n\t{}'.format(
+RuntimeError: Error(s) in loading state_dict for HPEPropNetwork:
+	Missing key(s) in state_dict: "B_0", "B_1", "B_2", "w_top.0", "w_top.1", "w_top.2". 
+	Unexpected key(s) in state_dict: "B_cpc_0_0", "B_cpc_0_1", "B_cpc_0_2", "B_cpc_1_0", "B_cpc_1_1", "B_cpc_1_2", "B_cpc_2_0", "B_cpc_2_1", "B_cpc_2_2", "w_top_cpc.0.0", "w_top_cpc.0.1", "w_top_cpc.0.2", "w_top_cpc.1.0", "w_top_cpc.1.1", "w_top_cpc.1.2", "w_top_cpc.2.0", "w_top_cpc.2.1", "w_top_cpc.2.2". 
