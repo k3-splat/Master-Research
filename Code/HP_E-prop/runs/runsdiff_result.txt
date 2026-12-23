@@ -1,0 +1,171 @@
+================================================================================
+HOST     : dnn01.katsurada-lab.internal
+RUNS_DIR : /home/s6326521/Master-Research/Code/HP_E-prop/runs
+FOUND    : 4 / 6 candidate runs
+================================================================================
+  [1216_3L512_TIMIT_OK] /home/s6326521/Master-Research/Code/HP_E-prop/runs/hcp_eprop_3L512_cpc_intra_h468_6912_81216_10ep_20261216_174859/config.json
+  [1217_3L1024_TIMIT_OK] /home/s6326521/Master-Research/Code/HP_E-prop/runs/hcp_eprop_3L1024_cpc_intra_h468_6912_81216_10ep_20261217_234844/config.json
+  [1219_6L512_Libri_NG] /home/s6326521/Master-Research/Code/HP_E-prop/runs/hcp_eprop_6L512_libri_10h_tuned_cpc_intra_10ep_20261219_234513_20261219_234513/config.json
+  [1221_3L512_Libri_NG] /home/s6326521/Master-Research/Code/HP_E-prop/runs/hcp_eprop_3L512_libri_10h_cpc_intra_10ep_20261221_114349_20261221_114349/config.json
+
+=== DIFF ONLY (keys differing across found runs) ===
+
+alif_ratios:
+  1216_3L512_TIMIT_OK         : [0.5, 0.65, 0.8]
+  1217_3L1024_TIMIT_OK        : [0.5, 0.65, 0.8]
+  1219_6L512_Libri_NG         : [0.5, 0.56, 0.62, 0.68, 0.74, 0.8]
+  1221_3L512_Libri_NG         : [0.5, 0.65, 0.8]
+
+batch_size:
+  1216_3L512_TIMIT_OK         : 16
+  1217_3L1024_TIMIT_OK        : 16
+  1219_6L512_Libri_NG         : 32
+  1221_3L512_Libri_NG         : 32
+
+command:
+  1216_3L512_TIMIT_OK         : Code/HP_E-prop/src_cpc/train.py --timit_dir Code/HP_E-prop/data/processed/timit_v1 --loss_type cpc --cpc_horizons 4,6,8;6,9,12;8,12,16 --cpc_target_mode hierarchical --cpc_temperature 0.1 --cpc_neg_intra 32 --cpc_neg_guard 4 --cpc_neg_buf_len 96 --cpc_no_cross_neg --feature_type fbank --input_scale 1.0 --n_layers 3 --n_hidden 512 --alif_ratio_min 0.5 --alif_ratio_max 0.8 --rec_sparsity 0.90 --symmetric_eprop --w_top_init_scale 0.1 --frame_repeat_ms 5.0 --update_interval_ms 100.0 --refractory_ms 5.0 --tau_mem_min 10.0 --tau_mem_max 40.0 --tau_alif_min 100.0 --tau_alif_max 300.0 --tau_r 2.0 --tau_d 5.0 --c_reg 10.0 --f_target_hz 30.0 --batch_size 16 --epochs 10 --lr 0.0002 --lr_decay_every 5 --lr_decay 0.5 --save_every 5 --save_dir Code/HP_E-prop/runs/hcp_eprop_3L512_cpc_intra_h468_6912_81216_10ep
+  1217_3L1024_TIMIT_OK        : Code/HP_E-prop/src_cpc/train.py --timit_dir Code/HP_E-prop/data/processed/timit_v1 --loss_type cpc --cpc_horizons 4,6,8;6,9,12;8,12,16 --cpc_target_mode hierarchical --cpc_temperature 0.1 --cpc_neg_intra 32 --cpc_neg_guard 4 --cpc_neg_buf_len 96 --cpc_no_cross_neg --feature_type fbank --input_scale 1.0 --n_layers 3 --n_hidden 1024 --alif_ratio_min 0.5 --alif_ratio_max 0.8 --rec_sparsity 0.90 --symmetric_eprop --w_top_init_scale 0.1 --frame_repeat_ms 5.0 --update_interval_ms 100.0 --refractory_ms 5.0 --tau_mem_min 10.0 --tau_mem_max 40.0 --tau_alif_min 100.0 --tau_alif_max 300.0 --tau_r 2.0 --tau_d 5.0 --c_reg 10.0 --f_target_hz 30.0 --batch_size 16 --epochs 10 --lr 0.0002 --lr_decay_every 5 --lr_decay 0.5 --save_every 2 --save_dir Code/HP_E-prop/runs/hcp_eprop_3L1024_cpc_intra_h468_6912_81216_10ep
+  1219_6L512_Libri_NG         : /home/s6326521/Master-Research/Code/HP_E-prop/src_cpc/train.py --timit_dir /home/s6326521/Master-Research/Code/HP_E-prop/data/processed/librispeech_10h --save_dir /home/s6326521/Master-Research/Code/HP_E-prop/runs/hcp_eprop_6L512_libri_10h_tuned_cpc_intra_10ep_20261219_234513 --n_layers 6 --n_hidden 512 --feature_type fbank --loss_type cpc --symmetric_eprop --cpc_target_mode hierarchical --cpc_horizons 4,6,8;8,12,16;12,18,24;16,24,32;24,32,40;32,40,48 --cpc_neg_intra 48 --cpc_neg_guard 4 --cpc_neg_buf_len 256 --cpc_no_cross_neg --tau_mem_min 10.0 --tau_mem_max 120.0 --tau_alif_min 100.0 --tau_alif_max 1000.0 --alif_ratio_min 0.5 --alif_ratio_max 0.8 --rec_sparsity 0.9 --c_reg 10.0 --f_target_hz 30.0 --batch_size 32 --epochs 10 --lr 0.0003 --lr_decay_every 4 --lr_decay 0.5 --save_every 2 --seed 42
+  1221_3L512_Libri_NG         : /home/s6326521/Master-Research/Code/HP_E-prop/src_cpc/train.py --timit_dir /home/s6326521/Master-Research/Code/HP_E-prop/data/processed/librispeech_10h --save_dir /home/s6326521/Master-Research/Code/HP_E-prop/runs/hcp_eprop_3L512_libri_10h_cpc_intra_10ep_20261221_114349 --n_layers 3 --n_hidden 512 --feature_type fbank --loss_type cpc --symmetric_eprop --cpc_target_mode hierarchical --cpc_horizons 4,6,8;6,9,12;8,12,16 --cpc_neg_intra 32 --cpc_neg_guard 4 --cpc_neg_buf_len 96 --cpc_no_cross_neg --tau_mem_min 10.0 --tau_mem_max 80.0 --tau_alif_min 100.0 --tau_alif_max 500.0 --alif_ratio_min 0.5 --alif_ratio_max 0.8 --rec_sparsity 0.9 --c_reg 10.0 --f_target_hz 30.0 --batch_size 32 --epochs 10 --lr 0.0002 --lr_decay_every 4 --lr_decay 0.5 --save_every 2 --seed 42
+
+cpc_horizons:
+  1216_3L512_TIMIT_OK         : [[4, 6, 8], [6, 9, 12], [8, 12, 16]]
+  1217_3L1024_TIMIT_OK        : [[4, 6, 8], [6, 9, 12], [8, 12, 16]]
+  1219_6L512_Libri_NG         : [[4, 6, 8], [8, 12, 16], [12, 18, 24], [16, 24, 32], [24, 32, 40], [32, 40, 48]]
+  1221_3L512_Libri_NG         : [[4, 6, 8], [6, 9, 12], [8, 12, 16]]
+
+cpc_neg_buf_len:
+  1216_3L512_TIMIT_OK         : 96
+  1217_3L1024_TIMIT_OK        : 96
+  1219_6L512_Libri_NG         : 256
+  1221_3L512_Libri_NG         : 96
+
+cpc_neg_intra:
+  1216_3L512_TIMIT_OK         : 32
+  1217_3L1024_TIMIT_OK        : 32
+  1219_6L512_Libri_NG         : 48
+  1221_3L512_Libri_NG         : 32
+
+layer_sizes:
+  1216_3L512_TIMIT_OK         : [512, 512, 512]
+  1217_3L1024_TIMIT_OK        : [1024, 1024, 1024]
+  1219_6L512_Libri_NG         : [512, 512, 512, 512, 512, 512]
+  1221_3L512_Libri_NG         : [512, 512, 512]
+
+lr:
+  1216_3L512_TIMIT_OK         : 0.0002
+  1217_3L1024_TIMIT_OK        : 0.0002
+  1219_6L512_Libri_NG         : 0.0003
+  1221_3L512_Libri_NG         : 0.0002
+
+lr_decay_every:
+  1216_3L512_TIMIT_OK         : 5
+  1217_3L1024_TIMIT_OK        : 5
+  1219_6L512_Libri_NG         : 4
+  1221_3L512_Libri_NG         : 4
+
+n_hidden:
+  1216_3L512_TIMIT_OK         : 512
+  1217_3L1024_TIMIT_OK        : 1024
+  1219_6L512_Libri_NG         : 512
+  1221_3L512_Libri_NG         : 512
+
+n_layers:
+  1216_3L512_TIMIT_OK         : 3
+  1217_3L1024_TIMIT_OK        : 3
+  1219_6L512_Libri_NG         : 6
+  1221_3L512_Libri_NG         : 3
+
+preprocess_meta:
+  1216_3L512_TIMIT_OK         : {'created_at': '2026-12-09T13:42:14', 'raw_dir': '/home/s6326521/Master-Research/TIMIT', 'exclude_sa': True, 'normalize_zscore_over_train': True, 'sampling_rate': 16000, 'winlen_sec': 0.025, 'winstep_sec': 0.01, 'window_func': 'hamming', 'preemph': 0.97, 'delta_n': 2, 'features': {'fbank': {'file': 'filter_banks.pickle', 'dim': 123, 'description': '40 log-mel filterbank + 1 log-energy + delta + delta-delta'}, 'mfcc': {'file': 'mfccs.pickle', 'dim': 39, 'description': '13 MFCC (with log-energy) + delta + delta-delta'}}, 'num_phonemes_train': 61, 'num_phonemes_eval': 39, 'blank_id_61': 61, 'blank_id_39': 39, 'silence_id_61': 0, 'silence_id_39': 0, 'split_counts': {'train': 3696, 'develop': 400, 'test': 192}}
+  1217_3L1024_TIMIT_OK        : {'created_at': '2026-12-09T13:42:14', 'raw_dir': '/home/s6326521/Master-Research/TIMIT', 'exclude_sa': True, 'normalize_zscore_over_train': True, 'sampling_rate': 16000, 'winlen_sec': 0.025, 'winstep_sec': 0.01, 'window_func': 'hamming', 'preemph': 0.97, 'delta_n': 2, 'features': {'fbank': {'file': 'filter_banks.pickle', 'dim': 123, 'description': '40 log-mel filterbank + 1 log-energy + delta + delta-delta'}, 'mfcc': {'file': 'mfccs.pickle', 'dim': 39, 'description': '13 MFCC (with log-energy) + delta + delta-delta'}}, 'num_phonemes_train': 61, 'num_phonemes_eval': 39, 'blank_id_61': 61, 'blank_id_39': 39, 'silence_id_61': 0, 'silence_id_39': 0, 'split_counts': {'train': 3696, 'develop': 400, 'test': 192}}
+  1219_6L512_Libri_NG         : {'created_at': '2026-12-19T22:59:51', 'dataset': 'librispeech', 'config': {'libri_root': '/home/s6326521/Master-Research/Code/HP_E-prop/data/raw/librispeech/LibriSpeech', 'train_subsets': ['train-clean-100'], 'dev_subsets': ['dev-clean'], 'out_dir': '/home/s6326521/Master-Research/Code/HP_E-prop/data/processed/librispeech_10h', 'max_train_hours': 10.0, 'max_dev_hours': 2.0, 'cmvn_mode': 'utt', 'trim_top_db': 30.0, 'trim_pad_sec': 0.15, 'chunk_min_sec': 6.0, 'chunk_max_sec': 8.0, 'min_utt_sec': 1.5, 'seed': 42}, 'train': {'split': 'train', 'n_source_utts': 2864, 'n_chunks': 5403, 'n_speakers': 26, 'total_raw_hours': 10.033570885416644, 'total_trimmed_hours': 9.828687499999988, 'total_kept_hours': 9.828297222222224, 'total_frames_100hz': 3532402, 'chunk_dur_mean_sec': 6.548560059226356, 'chunk_dur_min_sec': 1.535, 'chunk_dur_max_sec': 8.0, 'elapsed_sec': 41.04617261886597}, 'develop': {'split': 'develop', 'n_source_utts': 1051, 'n_chunks': 1391, 'n_speakers': 15, 'total_raw_hours': 2.0250806597222217, 'total_trimmed_hours': 1.898577795138887, 'total_kept_hours': 1.894961128472222, 'total_frames_100hz': 680403, 'chunk_dur_mean_sec': 4.904284732207045, 'chunk_dur_min_sec': 1.56, 'chunk_dur_max_sec': 7.998375, 'elapsed_sec': 7.966767311096191}, 'total_elapsed_sec': 49.13964486122131}
+  1221_3L512_Libri_NG         : {'created_at': '2026-12-19T22:59:51', 'dataset': 'librispeech', 'config': {'libri_root': '/home/s6326521/Master-Research/Code/HP_E-prop/data/raw/librispeech/LibriSpeech', 'train_subsets': ['train-clean-100'], 'dev_subsets': ['dev-clean'], 'out_dir': '/home/s6326521/Master-Research/Code/HP_E-prop/data/processed/librispeech_10h', 'max_train_hours': 10.0, 'max_dev_hours': 2.0, 'cmvn_mode': 'utt', 'trim_top_db': 30.0, 'trim_pad_sec': 0.15, 'chunk_min_sec': 6.0, 'chunk_max_sec': 8.0, 'min_utt_sec': 1.5, 'seed': 42}, 'train': {'split': 'train', 'n_source_utts': 2864, 'n_chunks': 5403, 'n_speakers': 26, 'total_raw_hours': 10.033570885416644, 'total_trimmed_hours': 9.828687499999988, 'total_kept_hours': 9.828297222222224, 'total_frames_100hz': 3532402, 'chunk_dur_mean_sec': 6.548560059226356, 'chunk_dur_min_sec': 1.535, 'chunk_dur_max_sec': 8.0, 'elapsed_sec': 41.04617261886597}, 'develop': {'split': 'develop', 'n_source_utts': 1051, 'n_chunks': 1391, 'n_speakers': 15, 'total_raw_hours': 2.0250806597222217, 'total_trimmed_hours': 1.898577795138887, 'total_kept_hours': 1.894961128472222, 'total_frames_100hz': 680403, 'chunk_dur_mean_sec': 4.904284732207045, 'chunk_dur_min_sec': 1.56, 'chunk_dur_max_sec': 7.998375, 'elapsed_sec': 7.966767311096191}, 'total_elapsed_sec': 49.13964486122131}
+
+processed_timit_dir:
+  1216_3L512_TIMIT_OK         : Code/HP_E-prop/data/processed/timit_v1
+  1217_3L1024_TIMIT_OK        : Code/HP_E-prop/data/processed/timit_v1
+  1219_6L512_Libri_NG         : /home/s6326521/Master-Research/Code/HP_E-prop/data/processed/librispeech_10h
+  1221_3L512_Libri_NG         : /home/s6326521/Master-Research/Code/HP_E-prop/data/processed/librispeech_10h
+
+run_timestamp:
+  1216_3L512_TIMIT_OK         : 20261216_174859
+  1217_3L1024_TIMIT_OK        : 20261217_234844
+  1219_6L512_Libri_NG         : 20261219_234513
+  1221_3L512_Libri_NG         : 20261221_114349
+
+save_dir:
+  1216_3L512_TIMIT_OK         : Code/HP_E-prop/runs/hcp_eprop_3L512_cpc_intra_h468_6912_81216_10ep_20261216_174859
+  1217_3L1024_TIMIT_OK        : Code/HP_E-prop/runs/hcp_eprop_3L1024_cpc_intra_h468_6912_81216_10ep_20261217_234844
+  1219_6L512_Libri_NG         : /home/s6326521/Master-Research/Code/HP_E-prop/runs/hcp_eprop_6L512_libri_10h_tuned_cpc_intra_10ep_20261219_234513_20261219_234513
+  1221_3L512_Libri_NG         : /home/s6326521/Master-Research/Code/HP_E-prop/runs/hcp_eprop_3L512_libri_10h_cpc_intra_10ep_20261221_114349_20261221_114349
+
+save_every:
+  1216_3L512_TIMIT_OK         : 5
+  1217_3L1024_TIMIT_OK        : 2
+  1219_6L512_Libri_NG         : 2
+  1221_3L512_Libri_NG         : 2
+
+tau_alif_max:
+  1216_3L512_TIMIT_OK         : 300.0
+  1217_3L1024_TIMIT_OK        : 300.0
+  1219_6L512_Libri_NG         : 1000.0
+  1221_3L512_Libri_NG         : 500.0
+
+tau_alifs:
+  1216_3L512_TIMIT_OK         : [100.0, 173.20508075688772, 299.99999999999994]
+  1217_3L1024_TIMIT_OK        : [100.0, 173.20508075688772, 299.99999999999994]
+  1219_6L512_Libri_NG         : [100.0, 158.48931924611136, 251.18864315095806, 398.1071705534973, 630.9573444801935, 1000.0000000000003]
+  1221_3L512_Libri_NG         : [100.0, 223.60679774997897, 500.0000000000001]
+
+tau_ds:
+  1216_3L512_TIMIT_OK         : [5.0, 5.0, 5.0]
+  1217_3L1024_TIMIT_OK        : [5.0, 5.0, 5.0]
+  1219_6L512_Libri_NG         : [5.0, 5.0, 5.0, 5.0, 5.0, 5.0]
+  1221_3L512_Libri_NG         : [5.0, 5.0, 5.0]
+
+tau_mem_max:
+  1216_3L512_TIMIT_OK         : 40.0
+  1217_3L1024_TIMIT_OK        : 40.0
+  1219_6L512_Libri_NG         : 120.0
+  1221_3L512_Libri_NG         : 80.0
+
+tau_mems:
+  1216_3L512_TIMIT_OK         : [10.0, 20.0, 40.0]
+  1217_3L1024_TIMIT_OK        : [10.0, 20.0, 40.0]
+  1219_6L512_Libri_NG         : [10.0, 16.437518295172257, 27.019200770412265, 44.4128606984584, 73.00372102718468, 120.0]
+  1221_3L512_Libri_NG         : [10.0, 28.284271247461902, 80.00000000000001]
+
+tau_rs:
+  1216_3L512_TIMIT_OK         : [2.0, 2.0, 2.0]
+  1217_3L1024_TIMIT_OK        : [2.0, 2.0, 2.0]
+  1219_6L512_Libri_NG         : [2.0, 2.0, 2.0, 2.0, 2.0, 2.0]
+  1221_3L512_Libri_NG         : [2.0, 2.0, 2.0]
+
+update_interval_ms:
+  1216_3L512_TIMIT_OK         : 100.0
+  1217_3L1024_TIMIT_OK        : 100.0
+  1219_6L512_Libri_NG         : 10.0
+  1221_3L512_Libri_NG         : 10.0
+
+w_top_init_scale:
+  1216_3L512_TIMIT_OK         : 0.1
+  1217_3L1024_TIMIT_OK        : 0.1
+  1219_6L512_Libri_NG         : 1.0
+  1221_3L512_Libri_NG         : 1.0
+
+[Total differing keys: 24 / 76]
+
+================================================================================
+=== GIT LOG (Code/HP_E-prop/src_cpc since 2026-12-16) ===
+================================================================================
+commit c66493355824d4fdb4df7d11ee182daed2f62cd6
+Author: k3-splat <6326521@ed.tus.ac.jp>
+Date:   Wed Dec 16 01:52:36 2026 +0900
+
+    update script
+
+ Code/HP_E-prop/src_cpc/dataset.py |  262 ++++++
+ Code/HP_E-prop/src_cpc/model.py   | 1821 +++++++++++++++++++++++++++++++++++++
+ Code/HP_E-prop/src_cpc/train.py   |  542 +++++++++++
+ 3 files changed, 2625 insertions(+)
