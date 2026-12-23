@@ -1,0 +1,202 @@
+{
+  "processed_timit_dir": "/home/s6326521/Master-Research/Code/HP_E-prop/data/processed/librispeech_10h",
+  "feature_type": "fbank",
+  "input_scale": 1.0,
+  "loss_type": "cpc",
+  "n_in": 123,
+  "n_layers": 6,
+  "n_hidden": 512,
+  "layer_sizes": [
+    512,
+    512,
+    512,
+    512,
+    512,
+    512
+  ],
+  "alif_ratio_min": 0.5,
+  "alif_ratio_max": 0.8,
+  "rec_sparsity": 0.9,
+  "symmetric_eprop": true,
+  "freeze_w_bottom": false,
+  "w_top_init_scale": 1.0,
+  "direct_w_top": false,
+  "cpc_horizons": [
+    [
+      4,
+      6,
+      8
+    ],
+    [
+      6,
+      9,
+      12
+    ],
+    [
+      8,
+      12,
+      16
+    ],
+    [
+      12,
+      16,
+      20
+    ],
+    [
+      16,
+      22,
+      28
+    ],
+    [
+      20,
+      28,
+      36
+    ]
+  ],
+  "cpc_target_mode": "hierarchical",
+  "cpc_temperature": 0.1,
+  "cpc_neg_intra": 32,
+  "cpc_neg_guard": 4,
+  "cpc_neg_buf_len": 96,
+  "cpc_use_cross_neg": false,
+  "cpc_static_only": false,
+  "mask_time_prob": 0.0,
+  "mask_time_len": 4,
+  "mask_freq_prob": 0.0,
+  "mask_freq_width": 8,
+  "mask_mode": "precision",
+  "dt": 1.0,
+  "frame_repeat_ms": 5.0,
+  "pred_horizon_frames": 0,
+  "update_interval_ms": 10.0,
+  "refractory_ms": 5.0,
+  "tau_mem_min": 10.0,
+  "tau_mem_max": 80.0,
+  "tau_alif_min": 100.0,
+  "tau_alif_max": 500.0,
+  "v_th": 0.6,
+  "beta_val": 0.07,
+  "i_bias": 0.02,
+  "gamma_d": 0.3,
+  "tau_r": 2.0,
+  "tau_d": 5.0,
+  "tau_r_min": 2.0,
+  "tau_r_max": 2.0,
+  "tau_d_min": 5.0,
+  "tau_d_max": 5.0,
+  "c_reg": 10.0,
+  "f_target_hz": 30.0,
+  "batch_size": 16,
+  "epochs": 10,
+  "lr": 0.0002,
+  "lr_decay_every": 4,
+  "lr_decay": 0.5,
+  "adam_eps": 1e-05,
+  "weight_decay": 1e-05,
+  "grad_clip": 1.0,
+  "use_adam": true,
+  "seed": 42,
+  "save_dir": "/home/s6326521/Master-Research/Code/HP_E-prop/runs/hcp_eprop_6L512_libri_10h_cpc_intra_10ep_20261219_225902_20261219_225952",
+  "save_every": 2,
+  "resume": "",
+  "device": "cuda",
+  "dtype": "torch.float32",
+  "tau_mems": [
+    10.0,
+    15.157165665103982,
+    22.9739670999407,
+    34.82202253184497,
+    52.78031643091579,
+    80.00000000000003
+  ],
+  "tau_alifs": [
+    100.0,
+    137.97296614612148,
+    190.36539387158786,
+    262.6527804403767,
+    362.38983183884784,
+    500.0000000000001
+  ],
+  "tau_rs": [
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0,
+    2.0
+  ],
+  "tau_ds": [
+    5.0,
+    5.0,
+    5.0,
+    5.0,
+    5.0,
+    5.0
+  ],
+  "alif_ratios": [
+    0.5,
+    0.56,
+    0.62,
+    0.68,
+    0.74,
+    0.8
+  ],
+  "pred_horizon_steps": 1,
+  "run_timestamp": "20261219_225952",
+  "command": "/home/s6326521/Master-Research/Code/HP_E-prop/src_cpc/train.py --timit_dir /home/s6326521/Master-Research/Code/HP_E-prop/data/processed/librispeech_10h --save_dir /home/s6326521/Master-Research/Code/HP_E-prop/runs/hcp_eprop_6L512_libri_10h_cpc_intra_10ep_20261219_225902 --n_layers 6 --n_hidden 512 --feature_type fbank --loss_type cpc --symmetric_eprop --cpc_target_mode hierarchical --cpc_horizons 4,6,8;6,9,12;8,12,16;12,16,20;16,22,28;20,28,36 --cpc_neg_intra 32 --cpc_neg_guard 4 --cpc_neg_buf_len 96 --cpc_no_cross_neg --tau_mem_min 10.0 --tau_mem_max 80.0 --tau_alif_min 100.0 --tau_alif_max 500.0 --alif_ratio_min 0.5 --alif_ratio_max 0.8 --rec_sparsity 0.9 --c_reg 10.0 --f_target_hz 30.0 --batch_size 16 --epochs 10 --lr 0.0002 --lr_decay_every 4 --lr_decay 0.5 --save_every 2 --seed 42",
+  "torch_version": "2.11.0+cu128",
+  "cuda_available": true,
+  "cuda_device_name": "NVIDIA RTX PRO 6000 Blackwell Workstation Edition MIG 2g.48gb",
+  "preprocess_meta": {
+    "created_at": "2026-12-19T22:59:51",
+    "dataset": "librispeech",
+    "config": {
+      "libri_root": "/home/s6326521/Master-Research/Code/HP_E-prop/data/raw/librispeech/LibriSpeech",
+      "train_subsets": [
+        "train-clean-100"
+      ],
+      "dev_subsets": [
+        "dev-clean"
+      ],
+      "out_dir": "/home/s6326521/Master-Research/Code/HP_E-prop/data/processed/librispeech_10h",
+      "max_train_hours": 10.0,
+      "max_dev_hours": 2.0,
+      "cmvn_mode": "utt",
+      "trim_top_db": 30.0,
+      "trim_pad_sec": 0.15,
+      "chunk_min_sec": 6.0,
+      "chunk_max_sec": 8.0,
+      "min_utt_sec": 1.5,
+      "seed": 42
+    },
+    "train": {
+      "split": "train",
+      "n_source_utts": 2864,
+      "n_chunks": 5403,
+      "n_speakers": 26,
+      "total_raw_hours": 10.033570885416644,
+      "total_trimmed_hours": 9.828687499999988,
+      "total_kept_hours": 9.828297222222224,
+      "total_frames_100hz": 3532402,
+      "chunk_dur_mean_sec": 6.548560059226356,
+      "chunk_dur_min_sec": 1.535,
+      "chunk_dur_max_sec": 8.0,
+      "elapsed_sec": 41.04617261886597
+    },
+    "develop": {
+      "split": "develop",
+      "n_source_utts": 1051,
+      "n_chunks": 1391,
+      "n_speakers": 15,
+      "total_raw_hours": 2.0250806597222217,
+      "total_trimmed_hours": 1.898577795138887,
+      "total_kept_hours": 1.894961128472222,
+      "total_frames_100hz": 680403,
+      "chunk_dur_mean_sec": 4.904284732207045,
+      "chunk_dur_min_sec": 1.56,
+      "chunk_dur_max_sec": 7.998375,
+      "elapsed_sec": 7.966767311096191
+    },
+    "total_elapsed_sec": 49.13964486122131
+  }
+}

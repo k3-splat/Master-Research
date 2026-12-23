@@ -1,0 +1,1 @@
+/home/s6326521/Master-Research/Code/HP_E-prop/runs/hcp_eprop_6L512_libri_10h_tuned_cpc_intra_10ep_20261219_234513_20261219_234513/best_model.pt
