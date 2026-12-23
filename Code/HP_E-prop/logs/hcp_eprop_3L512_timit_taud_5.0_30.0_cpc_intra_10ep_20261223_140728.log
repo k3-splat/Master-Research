@@ -1,0 +1,34 @@
+============================================================
+Host             : keitaro-sunagawa-MS-7E06
+Started          : 20261223_140728
+CONDA_DEFAULT_ENV: podcastECoG
+Python           : /home/keitaro-sunagawa/anaconda3/envs/podcastECoG/bin/python3
+DATA_DIR         : /home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/data/processed/timit_v1
+SAVE_PREFIX      : /home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/runs/hcp_eprop_3L512_timit_taud_5.0_30.0_cpc_intra_10ep_20261223_140728
+Arch             : 3L512
+Epochs / BS / LR : 10 / 16 / 0.0002 (decay 0.5 every 5ep)
+Update / W_top   : update_interval=100.0 ms | w_top_init_scale=0.1
+CPC horizons     : 4,6,8;6,9,12;8,12,16 (intra=32, guard=4, buf=96)
+Tau mem / alif   : [10.0, 40.0] / [100.0, 300.0] ms
+Tau r / d        : tau_r=2.0 ms | tau_d=[5.0, 30.0] ms
+============================================================
+PyTorch 2.4.1+cu124 | CUDA: True | Device: NVIDIA GeForce RTX 4060 Ti
+name, memory.total [MiB], memory.free [MiB]
+NVIDIA GeForce RTX 4060 Ti, 16380 MiB, 10353 MiB
+
+=== [Step 1/2] Stage-1 Training: 3L512 TIMIT Hierarchical tau_d (10ep) ===
+Initializing 3-layer HCP E-prop on cuda | loss=cpc(target=hierarchical, horizons=((4, 6, 8), (6, 9, 12), (8, 12, 16)), tau=0.1, neg_intra=32, guard=4, buf=96, cross_neg=False, static_only=False) | mode=symmetric(B=W_top^T) | w_bottom=trainable | w_top_init=0.1 | feature=fbank (dim=123, scale=1) | sizes=(512, 512, 512) | rec_sparsity=0.9 | alif_ratios=[0.5, 0.65, 0.8] | tau_mem=[10.0, 20.0, 40.0] | tau_alif=[100.0, 173.2, 300.0] | tau_r=[2.0, 2.0, 2.0] | tau_d=[5.0, 12.2, 30.0] | update=100ms | batch_size=16 | lr=0.0002, c_reg=10.0, f_target=30.0Hz | save_dir=/home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/runs/hcp_eprop_3L512_timit_taud_5.0_30.0_cpc_intra_10ep_20261223_140728_20261223_140729
+  Epoch 01 [0050/0231] (57.97s/b) | E0:1.6953 | E1:1.9060 | E2:2.4356 | Acc(L1:56.2%, L2:49.1%, L3:37.1%) | Reg:0.65582 | FR[Hz](L1:47.0, L2:36.3, L3:35.5)
+  Epoch 01 [0100/0231] (52.28s/b) | E0:1.4981 | E1:1.6872 | E2:2.1363 | Acc(L1:60.5%, L2:53.7%, L3:45.3%) | Reg:0.65557 | FR[Hz](L1:44.8, L2:35.3, L3:35.3)
+  Epoch 01 [0150/0231] (54.98s/b) | E0:1.4076 | E1:1.6048 | E2:2.1080 | Acc(L1:62.6%, L2:55.9%, L3:43.7%) | Reg:0.57714 | FR[Hz](L1:42.9, L2:35.1, L3:36.9)
+  Epoch 01 [0200/0231] (56.21s/b) | E0:1.3914 | E1:1.5045 | E2:1.8656 | Acc(L1:63.0%, L2:59.8%, L3:50.5%) | Reg:0.71675 | FR[Hz](L1:42.4, L2:35.6, L3:38.3)
+  Epoch 01 [0231/0231] (56.75s/b) | E0:1.2826 | E1:1.4506 | E2:1.8755 | Acc(L1:65.8%, L2:59.8%, L3:50.5%) | Reg:0.56946 | FR[Hz](L1:41.7, L2:34.1, L3:35.8)
+Epoch 01/10 (225.3 min) | Train E0:1.6037, E1:1.7875, E2:2.2546, Acc(L1:57.5%, L2:51.6%, L3:41.2%), Reg:0.65651, FR[Hz](L1:45.9, L2:35.7, L3:36.3) | Dev E0:1.2488, E1:1.4030, E2:1.7641, Acc(L1:66.5%, L2:61.4%, L3:53.0%) [BEST]
+  Epoch 02 [0050/0231] (59.98s/b) | E0:1.1926 | E1:1.3194 | E2:1.5990 | Acc(L1:68.0%, L2:63.6%, L3:58.6%) | Reg:0.58860 | FR[Hz](L1:41.3, L2:34.6, L3:37.3)
+  Epoch 02 [0100/0231] (59.91s/b) | E0:1.1384 | E1:1.3066 | E2:1.7713 | Acc(L1:69.5%, L2:64.1%, L3:52.5%) | Reg:0.56490 | FR[Hz](L1:40.8, L2:34.3, L3:36.8)
+  Epoch 02 [0150/0231] (60.11s/b) | E0:1.2255 | E1:1.3937 | E2:1.7873 | Acc(L1:67.0%, L2:61.4%, L3:52.3%) | Reg:0.56727 | FR[Hz](L1:39.7, L2:33.0, L3:35.3)
+  Epoch 02 [0200/0231] (60.06s/b) | E0:1.2201 | E1:1.3786 | E2:1.7247 | Acc(L1:67.4%, L2:62.4%, L3:53.7%) | Reg:0.64154 | FR[Hz](L1:39.4, L2:33.7, L3:36.1)
+  Epoch 02 [0231/0231] (59.98s/b) | E0:1.1658 | E1:1.3192 | E2:1.6452 | Acc(L1:68.3%, L2:63.9%, L3:55.6%) | Reg:0.53235 | FR[Hz](L1:39.0, L2:33.5, L3:36.7)
+Epoch 02/10 (237.7 min) | Train E0:1.2108, E1:1.3446, E2:1.7047, Acc(L1:67.5%, L2:62.9%, L3:54.5%), Reg:0.57758, FR[Hz](L1:40.2, L2:34.1, L3:36.8) | Dev E0:1.1830, E1:1.3667, E2:1.7676, Acc(L1:68.1%, L2:62.4%, L3:53.7%) [BEST]
+  Epoch 03 [0050/0231] (60.21s/b) | E0:1.0615 | E1:1.0980 | E2:1.3574 | Acc(L1:71.3%, L2:70.0%, L3:64.7%) | Reg:0.55931 | FR[Hz](L1:37.7, L2:32.9, L3:35.4)
+  Epoch 03 [0100/0231] (53.76s/b) | E0:1.0871 | E1:1.1945 | E2:1.4419 | Acc(L1:70.3%, L2:66.8%, L3:61.5%) | Reg:0.51194 | FR[Hz](L1:37.9, L2:33.8, L3:36.3)

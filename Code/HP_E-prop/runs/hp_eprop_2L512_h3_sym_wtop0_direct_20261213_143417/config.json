@@ -1,0 +1,104 @@
+{
+  "processed_timit_dir": "/home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/data/processed/timit_v1",
+  "feature_type": "fbank",
+  "input_scale": 1.0,
+  "n_in": 123,
+  "n_layers": 2,
+  "n_hidden": 512,
+  "layer_sizes": [
+    512,
+    512
+  ],
+  "alif_ratio_min": 0.5,
+  "alif_ratio_max": 0.8,
+  "rec_sparsity": 0.9,
+  "symmetric_eprop": true,
+  "freeze_w_bottom": false,
+  "w_top_init_scale": 0.0,
+  "direct_w_top": true,
+  "dt": 1.0,
+  "frame_repeat_ms": 5.0,
+  "pred_horizon_frames": 3,
+  "update_interval_ms": 100.0,
+  "refractory_ms": 5.0,
+  "tau_mem_min": 10.0,
+  "tau_mem_max": 40.0,
+  "tau_alif_min": 100.0,
+  "tau_alif_max": 300.0,
+  "v_th": 0.6,
+  "beta_val": 0.07,
+  "i_bias": 0.02,
+  "gamma_d": 0.3,
+  "tau_r": 2.0,
+  "tau_d": 5.0,
+  "c_reg": 10.0,
+  "f_target_hz": 30.0,
+  "batch_size": 8,
+  "epochs": 3,
+  "lr": 0.0001,
+  "lr_decay_every": 2,
+  "lr_decay": 0.5,
+  "adam_eps": 1e-05,
+  "weight_decay": 1e-05,
+  "grad_clip": 1.0,
+  "use_adam": true,
+  "seed": 42,
+  "save_dir": "/home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/runs/hp_eprop_2L512_h3_sym_wtop0_direct_20261213_143417",
+  "save_every": 5,
+  "resume": "",
+  "device": "cuda",
+  "dtype": "torch.float32",
+  "tau_mems": [
+    10.0,
+    40.0
+  ],
+  "tau_alifs": [
+    100.0,
+    300.0
+  ],
+  "alif_ratios": [
+    0.5,
+    0.8
+  ],
+  "pred_horizon_steps": 15,
+  "run_timestamp": "20261213_143417",
+  "command": "/home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/src_multistep/train.py --timit_dir /home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/data/processed/timit_v1 --feature_type fbank --input_scale 1.0 --n_layers 2 --n_hidden 512 --alif_ratio_min 0.5 --alif_ratio_max 0.8 --rec_sparsity 0.90 --symmetric_eprop --w_top_init_scale 0.0 --direct_w_top --frame_repeat_ms 5.0 --pred_horizon_frames 3 --update_interval_ms 100.0 --refractory_ms 5.0 --tau_mem_min 10.0 --tau_mem_max 40.0 --tau_alif_min 100.0 --tau_alif_max 300.0 --tau_r 2.0 --tau_d 5.0 --c_reg 10.0 --f_target_hz 30.0 --batch_size 8 --epochs 3 --lr 0.0001 --lr_decay_every 2 --lr_decay 0.5 --save_dir /home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/runs/hp_eprop_2L512_h3_sym_wtop0_direct",
+  "torch_version": "2.4.1+cu124",
+  "cuda_available": true,
+  "cuda_device_name": "NVIDIA GeForce RTX 4060 Ti",
+  "preprocess_meta": {
+    "created_at": "2026-12-02T14:22:23",
+    "raw_dir": "/home/keitaro-sunagawa/Master-Research/TIMIT",
+    "exclude_sa": true,
+    "normalize_zscore_over_train": true,
+    "sampling_rate": 16000,
+    "winlen_sec": 0.025,
+    "winstep_sec": 0.01,
+    "window_func": "hamming",
+    "preemph": 0.97,
+    "delta_n": 2,
+    "features": {
+      "fbank": {
+        "file": "filter_banks.pickle",
+        "dim": 123,
+        "description": "40 log-mel filterbank + 1 log-energy + delta + delta-delta"
+      },
+      "mfcc": {
+        "file": "mfccs.pickle",
+        "dim": 39,
+        "description": "13 MFCC (with log-energy) + delta + delta-delta"
+      }
+    },
+    "num_phonemes_train": 61,
+    "num_phonemes_eval": 39,
+    "blank_id_61": 61,
+    "blank_id_39": 39,
+    "silence_id_61": 0,
+    "silence_id_39": 0,
+    "split_counts": {
+      "train": 3696,
+      "develop": 400,
+      "test": 192
+    }
+  }
+}
