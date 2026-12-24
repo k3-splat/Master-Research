@@ -1,0 +1,28 @@
+{
+  "created_at": "2026-12-24T13:50:38",
+  "npz": "/home/s6326521/Master-Research/Code/comparison_basemodel/results/phase1_ridge_merged_hcp_6L512_libri_10h_stable/encoding_r_per_electrode.npz",
+  "atlas_source_requested": "aal",
+  "atlas_source_used": "aal",
+  "search_radius_mm": 8.0,
+  "resp_threshold": 0.1,
+  "n_electrodes_total": 1268,
+  "n_electrodes_responsive_union": 199,
+  "roi_counts_total": {
+    "Early_Auditory": 9,
+    "STG": 117,
+    "MTG": 179,
+    "IFG": 183,
+    "SM": 221,
+    "IPL": 88,
+    "Other": 471
+  },
+  "roi_counts_responsive": {
+    "Early_Auditory": 7,
+    "STG": 58,
+    "MTG": 34,
+    "IFG": 43,
+    "SM": 29,
+    "IPL": 7,
+    "Other": 21
+  }
+}
