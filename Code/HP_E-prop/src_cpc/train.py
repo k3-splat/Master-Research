@@ -169,7 +169,8 @@ def train_timit(cfg: HPEPropConfig) -> HPEPropNetwork:
             f"loss=cpc(target={cfg.cpc_target_mode}, horizons={cfg.cpc_horizons}, "
             f"tau={cfg.cpc_temperature:g}, neg_intra={cfg.cpc_neg_intra}, "
             f"guard={cfg.cpc_neg_guard}, buf={cfg.cpc_neg_buf_len}, "
-            f"cross_neg={cfg.cpc_use_cross_neg}, static_only={cfg.cpc_static_only})"
+            f"cross_neg={cfg.cpc_use_cross_neg}, static_only={cfg.cpc_static_only}, "
+            f"center={cfg.cpc_center_target}(m={cfg.cpc_center_momentum:g}))"
         )
     else:
         horizon_desc = (
@@ -430,8 +431,8 @@ def parse_args() -> argparse.Namespace:
         "--cpc_target_mode",
         type=str,
         default=default_cfg.cpc_target_mode,
-        choices=["hierarchical", "input"],
-        help="(CPC mode) Target for higher layers: 'hierarchical' (lower z_bar_bar w/ sg) or 'input'",
+        choices=["hierarchical", "input", "bu_current"],
+        help="(CPC mode) Target for higher layers: 'hierarchical' (lower z_bar_bar), 'input', or 'bu_current' (W_bottom*z_bar_bar)",
     )
     parser.add_argument("--cpc_temperature", type=float, default=default_cfg.cpc_temperature, help="(CPC mode) InfoNCE temperature tau")
     parser.add_argument("--cpc_neg_intra", type=int, default=default_cfg.cpc_neg_intra, help="(CPC mode) Intra-utterance past negatives")
@@ -439,6 +440,15 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--cpc_neg_buf_len", type=int, default=default_cfg.cpc_neg_buf_len, help="(CPC mode) Past ring buffer length [frames]")
     parser.add_argument("--cpc_no_cross_neg", action="store_true", help="(CPC mode) Disable cross-utterance in-batch negatives")
     parser.add_argument("--cpc_static_only", action="store_true", help="(CPC mode) Restrict input target to static channels only")
+    parser.add_argument("--cpc_center_target", action="store_true", help="(CPC mode) Subtract online EMA mean from target before L2 normalization")
+    parser.add_argument("--cpc_center_momentum", type=float, default=default_cfg.cpc_center_momentum, help="(CPC mode) EMA momentum for online target centering")
+
+    # 因果的 Masked Predictive Coding 専用引数 (Stage-1 学習時のみ有効)
+    parser.add_argument("--mask_time_prob", type=float, default=None, help="Causal time-mask target probability (e.g. 0.15)")
+    parser.add_argument("--mask_time_len", type=int, default=None, help="Causal time-mask max consecutive frames (e.g. 4)")
+    parser.add_argument("--mask_freq_prob", type=float, default=None, help="Causal freq-mask probability per utterance (e.g. 0.50)")
+    parser.add_argument("--mask_freq_width", type=int, default=None, help="Causal freq-mask max band width in base channels (e.g. 8)")
+    parser.add_argument("--mask_mode", type=str, default=None, choices=["precision", "zero_input"], help="Causal mask mode")
 
     parser.add_argument("--frame_repeat_ms", type=float, default=default_cfg.frame_repeat_ms)
     parser.add_argument(
@@ -513,6 +523,13 @@ if __name__ == "__main__":
         cpc_neg_buf_len=args.cpc_neg_buf_len,
         cpc_use_cross_neg=(not args.cpc_no_cross_neg),
         cpc_static_only=args.cpc_static_only,
+        cpc_center_target=args.cpc_center_target,
+        cpc_center_momentum=args.cpc_center_momentum,
+        mask_time_prob=args.mask_time_prob,
+        mask_time_len=args.mask_time_len,
+        mask_freq_prob=args.mask_freq_prob,
+        mask_freq_width=args.mask_freq_width,
+        mask_mode=args.mask_mode,
         frame_repeat_ms=args.frame_repeat_ms,
         pred_horizon_frames=args.pred_horizon_frames,
         update_interval_ms=args.update_interval_ms,

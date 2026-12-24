@@ -141,13 +141,15 @@ class HPEPropConfig:
 
     # 階層的対照予測 (HCP E-prop; loss_type == "cpc" 時に有効)
     cpc_horizons: Optional[Tuple[Tuple[int, ...], ...]] = None  # 層ごとの先読みフレーム数タプル
-    cpc_target_mode: str = "hierarchical"   # "hierarchical" (L>=2は直下層z_bar_bar) or "input" (全層が入力予測)
+    cpc_target_mode: str = "hierarchical"   # "hierarchical" (L>=2は直下層z_bar_bar), "input" (全層入力), or "bu_current" (L>=2はW_bottom*z_bar_bar)
     cpc_temperature: float = 0.1            # InfoNCE 温度パラメータ tau > 0
     cpc_neg_intra: int = 16                 # 同一発話の過去リングバッファから抽出する負例数
     cpc_neg_guard: int = 4                  # 正例直前の除外フレーム数 (因果的ガード区間)
     cpc_neg_buf_len: int = 64               # 同一発話の過去負例リングバッファ長 [frames]
     cpc_use_cross_neg: bool = True          # ミニバッチ内他発話の同時刻フレームを負例に含めるか
     cpc_static_only: bool = False           # True: 音響入力ターゲットを静的帯域 (FBANK先頭41ch / MFCC先頭13ch) に限定
+    cpc_center_target: bool = False         # True: ターゲットからオンライン移動平均を差し引いてから L2 正規化 (円錐集中を解消)
+    cpc_center_momentum: float = 0.01       # オンライン移動平均の更新率 (0 < m <= 1)
 
     # 因果的 Masked Predictive Coding (Stage-1 学習時のみ有効; None の場合は環境変数を参照し未設定なら無効)
     mask_time_prob: Optional[float] = None  # 時間マスク目標割合 (例: 0.20 = 約20%のフレームをマスク)
@@ -251,9 +253,14 @@ class HPEPropConfig:
             self.cpc_horizons = norm_h
 
         self.cpc_target_mode = str(self.cpc_target_mode).lower()
-        if self.cpc_target_mode not in ("hierarchical", "input"):
+        if self.cpc_target_mode not in ("hierarchical", "input", "bu_current"):
             raise ValueError(
-                f"Unsupported cpc_target_mode: {self.cpc_target_mode}. Choose 'hierarchical' or 'input'."
+                f"Unsupported cpc_target_mode: {self.cpc_target_mode}. "
+                "Choose 'hierarchical', 'input', or 'bu_current'."
+            )
+        if not (0.0 < float(self.cpc_center_momentum) <= 1.0):
+            raise ValueError(
+                f"cpc_center_momentum must be in (0, 1], got {self.cpc_center_momentum}."
             )
         if self.cpc_temperature <= 0.0:
             raise ValueError(f"cpc_temperature must be > 0, got {self.cpc_temperature}.")
@@ -758,9 +765,20 @@ class HPEPropNetwork(nn.Module):
                 # HCP E-prop: 層 k のターゲット次元と複数ホライズン予測ヘッド W^{top, (k, Delta)}
                 if k == 0 or cfg.cpc_target_mode == "input":
                     target_dim_k = cfg.cpc_input_target_dim
+                elif cfg.cpc_target_mode == "bu_current":
+                    target_dim_k = self.layer_sizes[k]
                 else:
                     target_dim_k = self.layer_sizes[k - 1]
                 self.cpc_target_dims.append(target_dim_k)
+                # オンライン・センタリング用移動平均バッファ (既存チェックポイント互換のため常に登録)
+                self.register_buffer(
+                    f"cpc_target_mean_{k}",
+                    torch.zeros(target_dim_k, device=dev, dtype=dt),
+                )
+                self.register_buffer(
+                    f"cpc_target_mean_steps_{k}",
+                    torch.zeros((), device=dev, dtype=torch.long),
+                )
 
                 heads_k = nn.ParameterList()
                 for h_idx, _delta_f in enumerate(self.cpc_horizons[k]):
@@ -811,11 +829,17 @@ class HPEPropNetwork(nn.Module):
         strict: bool = True,
         assign: bool = False,
     ):
-        """旧チェックポイントの 'w_bot.*' キーを自動で 'w_bottom.*' へ変換して読み込む"""
+        """旧チェックポイントの 'w_bot.*' キー変換および新規バッファの自動補完を行う"""
         remapped = {
             (k.replace("w_bot.", "w_bottom.", 1) if k.startswith("w_bot.") else k): v
             for k, v in state_dict.items()
         }
+        # 旧チェックポイントに cpc_target_mean_* バッファが無い場合は現在の初期バッファで補完
+        if self.cfg.loss_type == "cpc":
+            for k in range(self.n_layers):
+                for buf_name in (f"cpc_target_mean_{k}", f"cpc_target_mean_steps_{k}"):
+                    if buf_name not in remapped and hasattr(self, buf_name):
+                        remapped[buf_name] = getattr(self, buf_name)
         return super().load_state_dict(remapped, strict=strict, assign=assign)
 
     def get_rec_mask(self, k: int) -> torch.Tensor:
@@ -1185,9 +1209,32 @@ class HPEPropNetwork(nn.Module):
                     d_tgt = self.cpc_target_dims[k]
                     if k == 0 or cfg.cpc_target_mode == "input":
                         y_raw = x_t[:, :d_tgt]
+                    elif cfg.cpc_target_mode == "bu_current":
+                        y_raw = torch.matmul(z_bar_bar_curr[k - 1], self.w_bottom[k].t())
                     else:
                         y_raw = z_bar_bar_curr[k - 1]
-                    y_norm = y_raw / (y_raw.norm(dim=-1, keepdim=True) + 1e-6)  # (B, d_tgt)
+
+                    if cfg.cpc_center_target:
+                        mu_k = getattr(self, f"cpc_target_mean_{k}")
+                        steps_k = getattr(self, f"cpc_target_mean_steps_{k}")
+                        valid_sum_f = m_t_flat.sum().item()
+                        if train and valid_sum_f > 0.0:
+                            batch_mean = (y_raw * m_t).sum(dim=0) / valid_sum_f
+                            if int(steps_k.item()) == 0:
+                                mu_k.copy_(batch_mean)
+                                y_centered = y_raw - mu_k
+                            else:
+                                # 厳密因果: 更新前の移動平均を差し引いた後に EMA 更新
+                                y_centered = y_raw - mu_k
+                                mom = float(cfg.cpc_center_momentum)
+                                mu_k.mul_(1.0 - mom).add_(batch_mean, alpha=mom)
+                            steps_k.add_(1)
+                        else:
+                            y_centered = y_raw - mu_k
+                    else:
+                        y_centered = y_raw
+
+                    y_norm = y_centered / (y_centered.norm(dim=-1, keepdim=True) + 1e-6)  # (B, d_tgt)
 
                     # 厳密因果的負例候補の構築 (現在フレームをバッファへ書き込む前に参照)
                     neg_parts: List[torch.Tensor] = []
