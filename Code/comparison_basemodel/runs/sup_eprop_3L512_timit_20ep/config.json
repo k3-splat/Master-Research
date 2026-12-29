@@ -1,0 +1,120 @@
+{
+  "created_at": "2026-12-29T12:59:22",
+  "task": "supervised_framewise_phoneme_eprop",
+  "eprop_mode": "symmetric",
+  "readout_mode": "all",
+  "n_classes": 61,
+  "resumed_from": "/home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/runs/sup_eprop_3L512_timit_20ep/best_model.pt",
+  "processed_timit_dir": "/home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/data/processed/timit_v1",
+  "feature_type": "fbank",
+  "input_scale": 1.0,
+  "loss_type": "cpc",
+  "n_in": 123,
+  "n_layers": 3,
+  "n_hidden": 512,
+  "layer_sizes": [
+    512,
+    512,
+    512
+  ],
+  "alif_ratio_min": 0.5,
+  "alif_ratio_max": 0.8,
+  "rec_sparsity": 0.9,
+  "symmetric_eprop": false,
+  "freeze_w_bottom": false,
+  "w_top_init_scale": 1.0,
+  "direct_w_top": false,
+  "cpc_horizons": [
+    [
+      2,
+      4,
+      6
+    ],
+    [
+      3,
+      6,
+      8
+    ],
+    [
+      4,
+      8,
+      12
+    ]
+  ],
+  "cpc_target_mode": "hierarchical",
+  "cpc_temperature": 0.1,
+  "cpc_neg_intra": 16,
+  "cpc_neg_guard": 4,
+  "cpc_neg_buf_len": 64,
+  "cpc_use_cross_neg": true,
+  "cpc_static_only": false,
+  "cpc_center_target": false,
+  "cpc_center_momentum": 0.01,
+  "mask_time_prob": 0.0,
+  "mask_time_len": 4,
+  "mask_freq_prob": 0.0,
+  "mask_freq_width": 8,
+  "mask_mode": "precision",
+  "dt": 1.0,
+  "frame_repeat_ms": 5.0,
+  "pred_horizon_frames": 0,
+  "update_interval_ms": 100.0,
+  "refractory_ms": 5.0,
+  "tau_mem_min": 10.0,
+  "tau_mem_max": 40.0,
+  "tau_alif_min": 100.0,
+  "tau_alif_max": 300.0,
+  "v_th": 0.6,
+  "beta_val": 0.07,
+  "i_bias": 0.02,
+  "gamma_d": 0.3,
+  "tau_r": 2.0,
+  "tau_d": 5.0,
+  "tau_r_min": 2.0,
+  "tau_r_max": 2.0,
+  "tau_d_min": 5.0,
+  "tau_d_max": 5.0,
+  "c_reg": 10.0,
+  "f_target_hz": 30.0,
+  "batch_size": 16,
+  "epochs": 10,
+  "lr": 0.001,
+  "lr_decay_every": 5,
+  "lr_decay": 0.5,
+  "adam_eps": 1e-05,
+  "weight_decay": 1e-05,
+  "grad_clip": 1.0,
+  "use_adam": true,
+  "seed": 42,
+  "save_dir": "/home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/runs/sup_eprop_3L512_timit_20ep",
+  "save_every": 5,
+  "resume": "",
+  "device": "cuda",
+  "dtype": "torch.float32",
+  "tau_mems": [
+    10.0,
+    20.0,
+    40.0
+  ],
+  "tau_alifs": [
+    100.0,
+    173.20508075688772,
+    299.99999999999994
+  ],
+  "tau_rs": [
+    2.0,
+    2.0,
+    2.0
+  ],
+  "tau_ds": [
+    5.0,
+    5.0,
+    5.0
+  ],
+  "alif_ratios": [
+    0.5,
+    0.65,
+    0.8
+  ],
+  "pred_horizon_steps": 1
+}
