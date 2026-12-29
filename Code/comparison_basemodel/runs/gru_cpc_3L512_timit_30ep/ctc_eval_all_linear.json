@@ -1,0 +1,11 @@
+{
+  "checkpoint": "/home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/runs/gru_cpc_3L512_timit_30ep/best_model.pt",
+  "layer": "all",
+  "readout": "linear",
+  "best_epoch": 48,
+  "dev_greedy_per39": 42.45350734094617,
+  "test_greedy_per39": 45.12211761495429,
+  "dev_beam_per39": 38.64926590538336,
+  "test_beam_per39": 41.206167280665845,
+  "beam_width": 10
+}

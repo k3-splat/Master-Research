@@ -1,0 +1,29 @@
+{
+  "created_at": "2026-12-29T22:21:02",
+  "data_dir": "/home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/data/processed/timit_v1",
+  "encoder_params": 5059072,
+  "total_params": 6631936,
+  "epochs": 30,
+  "batch_size": 32,
+  "lr": 0.001,
+  "weight_decay": 0.0001,
+  "seed": 42,
+  "config": {
+    "n_in": 123,
+    "d_model": 512,
+    "n_layers": 3,
+    "dropout": 0.1,
+    "cpc_horizons": [
+      4,
+      8,
+      12,
+      16,
+      24,
+      32
+    ],
+    "cpc_temperature": 0.1,
+    "cpc_neg_intra": 32,
+    "cpc_neg_cross": 32,
+    "cpc_neg_guard": 4
+  }
+}
