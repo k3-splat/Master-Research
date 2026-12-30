@@ -1,0 +1,15 @@
+nohup: 入力を無視します
+======================================================================
+[START] 2026-12-31 00:22:39
+  REPO_ROOT            : /home/keitaro-sunagawa/Master-Research
+  MODEL_NAME           : bicycle_hcp_v2_3L512_timit_20ep
+  CUDA_VISIBLE_DEVICES : 0
+  SAVE_DIR             : /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/runs/bicycle_hcp_v2_3L512_timit_20ep
+======================================================================
+
+>>> [Step 1/4] Training BiCycle-HCP v2 ... (00:22:39)
+Initialized BiCycle-HCP v2 3L512 on cuda | encoder_nonzero=875,709 (0.88M) | gate=True, l1_cpc=self, unified_fb=True, err_beta=0.2, sym_align=True, skip=0.0, phn_layer=L3 | tau_mem=[10.0, 20.0, 40.0], tau_alif=[100.0, 173.2, 300.0]
+
+--- Epoch 01/20 (lr=1.00e-03) ---
+    [0050/0231] (4.43s/b) | CPC:3.707(3.6%) | Cls39:4.9% | Align:3.616(4.5%) | FR_A(70.3,50.3,32.8) FR_B(L1:8.0,Top:35.6)
+    [0100/0231] (4.64s/b) | CPC:3.652(6.1%) | Cls39:3.6% | Align:3.591(4.6%) | FR_A(69.4,49.8,29.3) FR_B(L1:9.7,Top:33.3)
