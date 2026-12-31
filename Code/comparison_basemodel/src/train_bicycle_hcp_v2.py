@@ -1,42 +1,45 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-BiCycle-HCP v2.1: Unified Biologically Plausible Audio-Linguistic SNN Architecture
+BiCycle-HCP v2.2: Concept-Driven (Wake-Sleep) Bidirectional Audio-Linguistic SNN
 with Strictly Local E-prop (NO BPTT, NO Inter-Layer Backpropagation).
 
-Core Mechanisms (all ablation-controlled via CLI flags):
-  1) Stabilized Thalamic Gate (MGB equivalent):
-     g^t = 1 + 0.5 * tanh(W_g1 zbb_1 + W_gtop zbb_L + b_g) in (0.5, 1.5),
-     updated locally via L1 adjoint M_v and exact derivative 0.5 * (1 - 4*(g - 1)^2).
-  2) L1 Self-Latent CPC with EMA Target + Auxiliary Fbank Anchor:
-     L1 predicts future momentum-encoder states h_l1_ema(t+Delta) (EMA decay=0.99)
-     plus a lightweight auxiliary fbank CPC head to prevent dimensional collapse.
-  3) Unified Feedback-Prediction Matrix (with Row-Norm Preservation) & RMS-Scaled Error Circulation:
-     The single shared top-down weight matrix W_fb[k] (layer k+1 -> layer k) serves
-     simultaneously as forward top-down current and multi-horizon CPC predictor.
-     Row L2 norms are preserved at 1.0 after each step to prevent norm shrinkage.
-     Residual prediction errors circulate bottom-up matched to zbb RMS scale:
-       u_bot_{k+1} = zbb_k + err_beta * rms(zbb_k) * tanh(LN(zbb_k) - LN(h_hat_k)).
-  4) Long-Range Skip Feedback (Arcuate Fasciculus equivalent):
-     Optional sparse shortcut W_skip from top layer (L-1) directly to phoneme layer.
-  5) Warmed-Up Symmetric Cross-Modal Alignment & Multi-Granularity Discrete Clamping:
-     - Phase A (Audio clamp): bottom=fbank, discrete ports=0
-     - Phase B (Discrete clamp): bottom=0, phoneme port=one-hot (+ optional top-layer
-       discrete word/subword IDs with self-learned Next-Token Prediction [NTP])
-     - Phase C (Text-only helper `run_batch_phase_c_text`): drives L4 NTP + top-down
-       unified FB-CPC without audio pairs.
-     During warmup epochs (default: 1..3), only B->A alignment updates Phase B;
-     afterward A->B ramps smoothly up to `align_a2b_max_weight * lambda_align`.
+Core Mechanisms:
+  1) Concept-Driven Wake-Sleep Cycle (Asymmetric Role Division):
+     - Phase B (Sleep / Generative, Concept-Driven):
+         bottom audio = 0, discrete language ports clamped (phonemes / Stage-2 words).
+         Defines a clean, speaker-invariant concept space h_lang and trains top-down
+         generation via:
+           * L1 top-down acoustic grounding (td_aud InfoNCE: h_lang[0] -> fbank)
+           * L2..L unified W_fb hierarchical future CPC (h_lang[k] -> sg(h_lang[k-1](t+Delta)))
+           * Optional L4 Next-Token Prediction (Stage 2)
+         (B->A alignment is 0 by default so concept space is not polluted by audio noise.)
+     - Phase A (Wake / Recognition, Audio-Only — identical to inference):
+         bottom audio = fbank (+ thalamic gate), discrete ports = 0.
+         Maps audio into the Phase-B concept space via:
+           * L1: fbank multi-horizon CPC (continuous acoustic grounding) + weak A->B align
+           * L2..L: A->B concept alignment (primary) + auxiliary unified FB-CPC + aux phoneme CE
+     - Phase C (Text-Only Inner Speech, Stage 2):
+         Drives top layers with discrete token IDs only (L4 NTP + top-down unified FB-CPC).
+  2) Dense Unified W_fb with Full Weight Normalization:
+     W_fb_eff = g_fb * (W_fb / ||W_fb||_2), where learnable row scales g_fb in [fb_g_min, fb_g_max]
+     decouple top-down current magnitude (firing rate homeostasis in Phase B) from
+     prediction direction (CPC). Local E-prop applies exact gradients for both g_fb and W_fb.
+  3) RMS-Scaled Residual Error Circulation & Stabilized Thalamic Gate:
+     u_bot_{k+1} = zbb_k + err_beta * rms(zbb_k) * tanh(LN(zbb_k) - LN(h_hat_k)),
+     g^t = 1 + 0.5 * tanh(W_g1 zbb_1 + W_gtop zbb_L + b_g) in (0.5, 1.5).
 
 Stage 1 Example (3L512, TIMIT phonemes):
     python3 Code/comparison_basemodel/src/train_bicycle_hcp_v2.py \
         --timit_dir Code/HP_E-prop/data/processed/timit_v1 \
         --hpeprop_dir Code/HP_E-prop \
-        --save_dir Code/comparison_basemodel/runs/bicycle_hcp_v2_1_3L512_timit_20ep \
-        --n_layers 3 --n_hidden 512 --fb_gain 0.3 --err_beta 0.2 \
-        --use_thalamic_gate --l1_cpc_target self --l1_ema_decay 0.99 \
-        --lambda_l1_fbank 0.3 --fb_norm_preserve --symmetric_align \
-        --align_a2b_warmup_epochs 3 --align_a2b_max_weight 0.3 \
+        --save_dir Code/comparison_basemodel/runs/bicycle_hcp_v2_2_3L512_timit_20ep \
+        --n_layers 3 --n_hidden 512 --fb_sparsity 0.0 --fb_gain 1.0 \
+        --fb_g_min 0.5 --fb_g_max 3.0 --err_beta 0.2 \
+        --use_thalamic_gate --use_unified_fb_cpc --fb_weight_norm \
+        --lambda_td_aud 1.0 --lambda_cpc_b 1.0 --lambda_cpc_l1 1.0 \
+        --lambda_cpc_a_mid 0.3 --lambda_align_a2b 1.0 --align_l1_scale 0.25 \
+        --lambda_align_b2a 0.0 --align_a2b_warmup_epochs 2 \
         --epochs 20 --batch_size 16 --lr 0.001 --device cuda
 """
 
@@ -67,7 +70,7 @@ def set_seed(seed: int) -> None:
 
 
 # =============================================================================
-# 1. Config & BiCycle-HCP v2.1 Network
+# 1. Config & BiCycle-HCP v2.2 Network
 # =============================================================================
 @dataclass
 class BiCycleHCPv2Config:
@@ -80,23 +83,19 @@ class BiCycleHCPv2Config:
     alif_ratio_min: float = 0.5
     alif_ratio_max: float = 0.8
     rec_sparsity: float = 0.9
-    fb_sparsity: float = 0.9
+    fb_sparsity: float = 0.0          # v2.2: dense W_fb by default for rich top-down generation
     skip_sparsity: float = 0.95
-    fb_gain: float = 0.3              # Top-down feedback gain between adjacent cortical layers
+    fb_gain: float = 1.0              # Top-down feedback base gain (1.0 matches bottom-up scale)
+    fb_g_min: float = 0.5             # Min clamp for learnable WeightNorm row scale g_fb
+    fb_g_max: float = 3.0             # Max clamp for learnable WeightNorm row scale g_fb
     skip_gain: float = 0.0            # Long-range skip feedback gain (top -> phoneme_layer_idx)
     err_beta: float = 0.2             # RMS-scaled residual error circulation gain
     phn_in_gain: float = 1.5          # Discrete phoneme clamp gain
     lex_in_gain: float = 1.5          # Discrete lexical (word/subword) clamp gain (Stage 2)
     use_thalamic_gate: bool = True    # Stabilized top-down gain modulation before L1
-    l1_cpc_target: str = "self"       # "self" (L1 EMA self-latent CPC) or "fbank"
-    l1_ema_decay: float = 0.99        # Momentum decay for L1 EMA target (>0 enables EMA)
-    lambda_l1_fbank: float = 0.3      # Auxiliary L1 fbank CPC anchor when l1_cpc_target=="self"
     use_unified_fb_cpc: bool = True   # Share W_fb as the single predictor matrix for L2..L
-    fb_norm_preserve: bool = True     # Preserve unit row L2 norm of W_fb after each step
-    symmetric_align: bool = True      # Bidirectional A<->B alignment (False = B->A only)
-    align_a2b_warmup_epochs: int = 3  # Epochs to run B->A only before enabling A->B
-    align_a2b_max_weight: float = 0.3 # Max relative weight of A->B alignment (times lambda_align)
-    align_use_proj: bool = False      # False = identity (direct cosine), True = linear proj
+    fb_weight_norm: bool = True       # Forward Weight Normalization g_fb * (W_fb / ||W_fb||_2)
+    align_use_proj: bool = False      # False = direct cosine (shared coord system), True = linear proj
     dt: float = 1.0
     frame_repeat_ms: float = 5.0
     refractory_ms: float = 5.0
@@ -105,7 +104,8 @@ class BiCycleHCPv2Config:
     tau_alif_min: float = 100.0
     tau_alif_max: float = 300.0       # Set 1200.0 for Stage 2 (4L512)
     tau_r: float = 2.0
-    tau_d: float = 5.0
+    tau_d_min: float = 5.0
+    tau_d_max: float = 5.0            # Optional hierarchical synaptic decay (e.g., 5.0 -> 20.0)
     v_th: float = 0.6
     beta_val: float = 0.07
     i_bias: float = 0.02
@@ -117,11 +117,17 @@ class BiCycleHCPv2Config:
     cpc_neg_intra: int = 16
     cpc_neg_cross: int = 16
     cpc_neg_guard: int = 4
-    lambda_cpc: float = 1.0
-    lambda_cls: float = 0.5           # Auxiliary phoneme CE at phoneme_layer_idx in Phase A
-    lambda_align: float = 1.0         # Cross-modal audio<->language alignment weight
-    lambda_td_aud: float = 0.5        # L1 top-down acoustic prediction in Phase B
-    lambda_ntp: float = 1.0           # L4 Next-Token Prediction CE in Phase B / C (Stage 2)
+    # Concept-Driven Wake-Sleep loss weights
+    lambda_td_aud: float = 1.0        # Phase B: L1 top-down acoustic grounding (h_lang[0] -> fbank)
+    lambda_cpc_b: float = 1.0         # Phase B: L2..L unified W_fb hierarchical CPC
+    lambda_cpc_l1: float = 1.0        # Phase A: L1 fbank multi-horizon CPC
+    lambda_cpc_a_mid: float = 0.3     # Phase A: L2..L auxiliary unified FB-CPC (0.0 = pure Wake-Sleep)
+    lambda_cls: float = 0.5           # Phase A: Auxiliary phoneme CE at phoneme_layer_idx
+    lambda_align_a2b: float = 1.0     # Phase A: Primary A->B alignment to Phase B concept space
+    align_l1_scale: float = 0.25      # Relative A->B weight at L1 (preserves continuous acoustics)
+    align_a2b_warmup_epochs: int = 2  # Gentle linear ramp for A->B over initial epochs
+    lambda_align_b2a: float = 0.0     # Phase B: Optional B->A alignment (0.0 = pure concept-driven)
+    lambda_ntp: float = 1.0           # Phase B / C: L4 Next-Token Prediction CE (Stage 2)
     use_phoneme_clamp: bool = True
 
     @property
@@ -161,6 +167,10 @@ class BiCycleHCPv2Config:
         return self._logspace(self.tau_alif_min, self.tau_alif_max)
 
     @property
+    def tau_ds(self) -> List[float]:
+        return self._logspace(self.tau_d_min, self.tau_d_max)
+
+    @property
     def alif_ratios(self) -> List[float]:
         return self._linspace(self.alif_ratio_min, self.alif_ratio_max)
 
@@ -178,7 +188,11 @@ class BiCycleHCPv2Config:
 
     @classmethod
     def from_dict(cls, d: Dict) -> "BiCycleHCPv2Config":
-        valid = {k: v for k, v in d.items() if k in cls.__dataclass_fields__}
+        d_copy = dict(d)
+        if "tau_d" in d_copy and "tau_d_min" not in d_copy:
+            d_copy["tau_d_min"] = float(d_copy["tau_d"])
+            d_copy["tau_d_max"] = float(d_copy["tau_d"])
+        valid = {k: v for k, v in d_copy.items() if k in cls.__dataclass_fields__}
         return cls(**valid)
 
 
@@ -188,9 +202,10 @@ class BiCycleV2CorticalLayer(nn.Module):
       - Bottom-up weights w_bottom (H, n_bot)
       - Sparse recurrent weights w_rec (H, H)
       - Optional adjacent top-down feedback/prediction weights w_fb (H, H) for k < L-1
+        with full Weight Normalization: W_fb_eff = g_fb * (W_fb / ||W_fb||_2)
       - Optional long-range skip feedback weights w_skip (H, H)
       - Optional discrete phoneme clamp weights w_phn_in (H, n_phonemes)
-      - Optional discrete lexical clamp weights w_lex (vocab_size, H) [embedding lookup]
+      - Optional discrete lexical clamp weights w_lex (vocab_size, H)
     """
 
     def __init__(
@@ -200,6 +215,7 @@ class BiCycleV2CorticalLayer(nn.Module):
         alif_ratio: float,
         tau_mem: float,
         tau_alif: float,
+        tau_d: float,
         has_fb: bool,
         has_skip: bool,
         has_phn_port: bool,
@@ -213,12 +229,15 @@ class BiCycleV2CorticalLayer(nn.Module):
         self.has_skip = has_skip
         self.has_phn_port = has_phn_port
         self.has_lex_port = has_lex_port
+        self.fb_weight_norm = bool(cfg.fb_weight_norm)
+        self.fb_g_min = float(cfg.fb_g_min)
+        self.fb_g_max = float(cfg.fb_g_max)
 
         self.alpha = math.exp(-cfg.dt / tau_mem)
         self.rho = math.exp(-cfg.dt / tau_alif)
         self.decay_r = math.exp(-cfg.dt / cfg.tau_r)
-        self.decay_d = math.exp(-cfg.dt / cfg.tau_d)
-        self.syn_scale = 1.0 / (cfg.tau_r * cfg.tau_d)
+        self.decay_d = math.exp(-cfg.dt / tau_d)
+        self.syn_scale = 1.0 / (cfg.tau_r * tau_d)
         self.v_th = cfg.v_th
         self.gamma_d = cfg.gamma_d
         self.i_bias = cfg.i_bias
@@ -245,7 +264,7 @@ class BiCycleV2CorticalLayer(nn.Module):
         self.w_rec = nn.Parameter((torch.randn(n_hidden, n_hidden) / math.sqrt(eff_rec_fan)) * rec_mask)
         self.w_bottom = nn.Parameter(torch.randn(n_hidden, n_bot) / math.sqrt(n_bot))
 
-        # Adjacent top-down feedback/prediction matrix W_fb (shared for forward FB & CPC)
+        # Adjacent top-down feedback/prediction matrix W_fb with learnable row scale g_fb
         if has_fb:
             if cfg.fb_sparsity > 0.0:
                 fb_mask = (torch.rand(n_hidden, n_hidden) >= cfg.fb_sparsity).float()
@@ -254,14 +273,18 @@ class BiCycleV2CorticalLayer(nn.Module):
             self.register_buffer("fb_mask", fb_mask)
             eff_fb_fan = max(1.0, float(fb_mask.sum().item()) / float(n_hidden))
             w_fb_init = (torch.randn(n_hidden, n_hidden) / math.sqrt(eff_fb_fan)) * fb_mask
-            if cfg.fb_norm_preserve:
+            if self.fb_weight_norm:
                 active_rows = fb_mask.sum(dim=-1, keepdim=True) > 0
                 row_norm = w_fb_init.norm(dim=-1, keepdim=True).clamp(min=1e-6)
                 w_fb_init = torch.where(active_rows, w_fb_init / row_norm, w_fb_init)
+                self.g_fb = nn.Parameter(torch.ones(n_hidden, 1, dtype=torch.float32))
+            else:
+                self.g_fb = None
             self.w_fb = nn.Parameter(w_fb_init)
         else:
             self.register_buffer("fb_mask", None)
             self.w_fb = None
+            self.g_fb = None
 
         # Long-range skip feedback matrix W_skip (top -> phoneme layer)
         if has_skip:
@@ -284,13 +307,31 @@ class BiCycleV2CorticalLayer(nn.Module):
         else:
             self.w_phn_in = None
 
-        # Discrete lexical clamp weights (embedding lookup = linear projection of one-hot IDs)
+        # Discrete lexical clamp weights (embedding lookup)
         if has_lex_port and cfg.vocab_size > 0:
             self.w_lex = nn.Parameter(
                 torch.randn(cfg.vocab_size, n_hidden) / math.sqrt(n_hidden)
             )
         else:
             self.w_lex = None
+
+    def get_effective_w_fb(self) -> Optional[torch.Tensor]:
+        """Returns effective W_fb = g_fb * (W_fb_masked / ||W_fb_masked||_2)."""
+        if self.w_fb is None:
+            return None
+        w = self.w_fb * self.fb_mask if self.fb_mask is not None else self.w_fb
+        if self.fb_weight_norm:
+            row_norm = w.norm(dim=-1, keepdim=True).clamp(min=1e-6)
+            w_hat = w / row_norm
+            if self.g_fb is not None:
+                g = self.g_fb.clamp(min=self.fb_g_min, max=self.fb_g_max)
+                w = g * w_hat
+            else:
+                w = w_hat
+            if self.fb_mask is not None:
+                active = self.fb_mask.sum(dim=-1, keepdim=True) > 0
+                w = torch.where(active, w, torch.zeros_like(w))
+        return w
 
     @torch.no_grad()
     def compute_local_eprop_adjoint(
@@ -357,10 +398,9 @@ class BiCycleV2CorticalLayer(nn.Module):
 
 class BiCycleHCPv2Network(nn.Module):
     """
-    Unified BiCycle-HCP v2.1 SNN with Stabilized Thalamic Gate, L1 EMA Self-Latent CPC
-    (+ Aux Fbank Anchor), Unified W_fb Prediction/Feedback (Row-Norm Preserved) +
-    RMS-Scaled Error Circulation, Skip Feedback, Multi-Granularity Discrete Clamping,
-    and L4 Next-Token Prediction.
+    Concept-Driven (Wake-Sleep) BiCycle-HCP v2.2 SNN.
+    Compatible with existing `eval_bicycle_hcp_v2_timit_ctc.py` and
+    `extract_bicycle_hcp_v2_podcast.py`.
     """
 
     def __init__(self, cfg: BiCycleHCPv2Config) -> None:
@@ -370,9 +410,10 @@ class BiCycleHCPv2Network(nn.Module):
         self.phn_layer_idx = cfg.resolved_phoneme_layer_idx
         tau_mems = cfg.tau_mems
         tau_alifs = cfg.tau_alifs
+        tau_ds = cfg.tau_ds
         alif_ratios = cfg.alif_ratios
 
-        # 1) Thalamic Gate (L1 + Top layer -> multiplicative gain in (0.5, 1.5) on 123-dim fbank)
+        # 1) Stabilized Thalamic Gate (L1 + Top layer -> multiplicative gain in (0.5, 1.5))
         if cfg.use_thalamic_gate:
             self.w_gate_l1 = nn.Parameter(torch.zeros(cfg.n_in, cfg.n_hidden))
             self.w_gate_top = nn.Parameter(torch.zeros(cfg.n_in, cfg.n_hidden))
@@ -397,6 +438,7 @@ class BiCycleHCPv2Network(nn.Module):
                     alif_ratio=alif_ratios[k],
                     tau_mem=tau_mems[k],
                     tau_alif=tau_alifs[k],
+                    tau_d=tau_ds[k],
                     has_fb=has_fb,
                     has_skip=has_skip,
                     has_phn_port=has_phn_port,
@@ -405,32 +447,10 @@ class BiCycleHCPv2Network(nn.Module):
                 )
             )
 
-        # 2b) Momentum-Encoder (EMA) buffers for L1 self-latent CPC target
-        self.has_l1_ema = (cfg.l1_cpc_target == "self" and cfg.l1_ema_decay > 0.0)
-        if self.has_l1_ema:
-            l0 = self.layers[0]
-            self.register_buffer("l1_w_bot_ema", l0.w_bottom.detach().clone())
-            self.register_buffer("l1_w_rec_ema", (l0.w_rec * l0.rec_mask).detach().clone())
-            if l0.w_fb is not None and l0.fb_mask is not None:
-                self.register_buffer("l1_w_fb_ema", (l0.w_fb * l0.fb_mask).detach().clone())
-            else:
-                self.register_buffer("l1_w_fb_ema", None)
-        else:
-            self.register_buffer("l1_w_bot_ema", None)
-            self.register_buffer("l1_w_rec_ema", None)
-            self.register_buffer("l1_w_fb_ema", None)
-
-        # 3) L1 CPC heads (Self-Latent H->H or Fbank H->n_in) + Auxiliary Fbank Anchor
-        l1_tgt_dim = cfg.n_hidden if cfg.l1_cpc_target == "self" else cfg.n_in
+        # 3) L1 Fbank CPC heads (Phase A continuous acoustic grounding)
         self.l1_cpc_heads = nn.ModuleList([
-            nn.Linear(cfg.n_hidden, l1_tgt_dim, bias=False) for _ in cfg.cpc_horizons[0]
+            nn.Linear(cfg.n_hidden, cfg.n_in, bias=False) for _ in cfg.cpc_horizons[0]
         ])
-        if cfg.l1_cpc_target == "self" and cfg.lambda_l1_fbank > 0.0:
-            self.l1_fbank_cpc_heads = nn.ModuleList([
-                nn.Linear(cfg.n_hidden, cfg.n_in, bias=False) for _ in cfg.cpc_horizons[0]
-            ])
-        else:
-            self.l1_fbank_cpc_heads = None
 
         # Fallback separate CPC heads for L2..LL only if unified FB-CPC is disabled
         if not cfg.use_unified_fb_cpc:
@@ -464,7 +484,7 @@ class BiCycleHCPv2Network(nn.Module):
             self.align_heads_a2b = None
             self.align_heads_b2a = None
 
-        # 7) Phase B: Top-down acoustic readout L1 -> fbank
+        # 7) Phase B: Top-down acoustic grounding readout L1 -> fbank
         self.td_aud_head = nn.Linear(cfg.n_hidden, cfg.n_in, bias=False)
 
     def count_params(self) -> Dict[str, int]:
@@ -476,6 +496,8 @@ class BiCycleHCPv2Network(nn.Module):
             enc_nz += layer.w_bottom.numel()
             if layer.w_fb is not None and layer.fb_gain > 0.0:
                 enc_nz += int(layer.fb_mask.sum().item())
+                if layer.g_fb is not None:
+                    enc_nz += layer.g_fb.numel()
             if layer.w_skip is not None and layer.skip_gain > 0.0:
                 enc_nz += int(layer.skip_mask.sum().item())
             if layer.w_phn_in is not None:
@@ -492,15 +514,13 @@ class BiCycleHCPv2Network(nn.Module):
         word_ids: Optional[torch.Tensor],         # (B, n_frames) long or None (Stage 2)
         mask_f: torch.Tensor,                     # (B, n_frames)
         save_for_eprop: bool = False,
-        compute_l1_ema: bool = False,
     ) -> Dict[str, object]:
         """
         Strictly causal 1 ms closed-loop dynamics with:
           - Stabilized Thalamic Gate before L1: g = 1 + 0.5 * tanh(logits)
-          - Unified top-down prediction h_hat_k = W_fb[k] @ zbb_{k+1}
+          - Unified top-down prediction h_hat_k = W_fb_eff[k] @ zbb_{k+1} (Weight-Normalized)
           - RMS-scaled residual error circulation:
               u_bot_{k+1} = zbb_k + err_beta * rms(zbb_k) * tanh(LN(zbb_k) - LN(h_hat_k))
-          - Optional parallel L1 EMA momentum-encoder pass (no grad) for L1 Self-CPC
           - Optional long-range skip feedback L_top -> phn_layer_idx
           - Multi-granularity discrete clamping (phoneme at phn_layer_idx, lexical ID at L-1)
         """
@@ -528,11 +548,11 @@ class BiCycleHCPv2Network(nn.Module):
             if (word_ids is not None and cfg.vocab_size > 0) else None
         )
 
-        # Effective transposed weight matrices
+        # Effective transposed weight matrices (using full Weight-Normalized W_fb_eff)
         w_rec_t = [(layer.w_rec * layer.rec_mask).t() for layer in self.layers]
         w_bot_t = [layer.w_bottom.t() for layer in self.layers]
         w_fb_t = [
-            (layer.w_fb * layer.fb_mask).t() if layer.w_fb is not None else None
+            layer.get_effective_w_fb().t() if layer.w_fb is not None else None
             for layer in self.layers
         ]
         w_skip_t = [
@@ -556,24 +576,6 @@ class BiCycleHCPv2Network(nn.Module):
         zeros_bh = torch.zeros((B, H), device=dev, dtype=dt)
         zeros_ref = torch.zeros((B, H), device=dev, dtype=torch.int32)
         zeros_in = torch.zeros((B, cfg.n_in), device=dev, dtype=dt)
-
-        # Optional L1 EMA states (only used in Phase A when l1_cpc_target == "self")
-        run_l1_ema = bool(compute_l1_ema and self.has_l1_ema and x_aud_t is not None)
-        if run_l1_ema:
-            l0 = self.layers[0]
-            w_bot_e_t = self.l1_w_bot_ema.t()
-            w_rec_e_t = self.l1_w_rec_ema.t()
-            w_fb_e_t = self.l1_w_fb_ema.t() if self.l1_w_fb_ema is not None else None
-            v_e = torch.zeros((B, H), device=dev, dtype=dt)
-            a_e = torch.zeros((B, H), device=dev, dtype=dt)
-            q_e = torch.zeros((B, H), device=dev, dtype=dt)
-            zbb_e = torch.zeros((B, H), device=dev, dtype=dt)
-            ref_e = torch.zeros((B, H), device=dev, dtype=torch.int32)
-            zbb_e_frame_sum = torch.zeros((B, n_frames, H), device=dev, dtype=dt)
-        else:
-            l0 = self.layers[0]
-            w_bot_e_t = w_rec_e_t = w_fb_e_t = None
-            v_e = a_e = q_e = zbb_e = ref_e = zbb_e_frame_sum = None
 
         if save_for_eprop:
             psi_hist = [torch.empty((T, B, H), device=dev, dtype=dt) for _ in range(L)]
@@ -629,17 +631,7 @@ class BiCycleHCPv2Network(nn.Module):
                 else:
                     zbb_frame_sum[k][:, f_idx, :].add_(zbb[k])
 
-            # Step 1b: L1 EMA momentum-encoder spike & filter update
-            if run_l1_ema:
-                b_e = l0.v_th + l0.beta * a_e
-                in_ref_e = ref_e > 0
-                fired_e = (v_e >= b_e) & (~in_ref_e) & act
-                z_e = fired_e.to(dt)
-                zbb_e = torch.where(act, l0.decay_d * zbb_e + q_e, zeros_bh)
-                q_e = torch.where(act, l0.decay_r * q_e + l0.syn_scale * z_e, zeros_bh)
-                zbb_e_frame_sum[:, f_idx, :].add_(zbb_e)
-
-            # Step 2: Compute unified top-down predictions h_hat[k] = W_fb[k] @ zbb[k+1]
+            # Step 2: Compute unified top-down predictions h_hat[k] = W_fb_eff[k] @ zbb[k+1]
             h_hat: List[Optional[torch.Tensor]] = [None for _ in range(L)]
             for k in range(L - 1):
                 if w_fb_t[k] is not None and self.layers[k].fb_gain > 0.0:
@@ -650,7 +642,7 @@ class BiCycleHCPv2Network(nn.Module):
                 layer = self.layers[k]
                 I_rec = torch.matmul(zbb_curr[k], w_rec_t[k])
 
-                # Bottom-up drive (with Stabilized Thalamic Gate at L1, or RMS-Scaled Error Circulation at L2..L)
+                # Bottom-up drive (Stabilized Thalamic Gate at L1, RMS-Scaled Error Circulation at L2..L)
                 if k == 0:
                     if x_aud_t is not None:
                         x_s = x_aud_t[s]
@@ -660,7 +652,6 @@ class BiCycleHCPv2Network(nn.Module):
                                 + torch.matmul(zbb_curr[L - 1], w_gate_top_t)
                                 + self.b_gate
                             )
-                            # Bounded multiplicative gain in (0.5, 1.5)
                             g_s = 1.0 + 0.5 * torch.tanh(g_logits)
                             u_bot_k = g_s * x_s
                             if save_for_eprop and gate_hist is not None:
@@ -671,21 +662,6 @@ class BiCycleHCPv2Network(nn.Module):
                     else:
                         u_bot_k = zeros_in
                         I_bot = zeros_bh
-
-                    # Parallel EMA L1 membrane & adaptation update
-                    if run_l1_ema:
-                        I_rec_e = torch.matmul(zbb_e, w_rec_e_t)
-                        I_bot_e = torch.matmul(u_bot_k, w_bot_e_t)
-                        if L > 1 and w_fb_e_t is not None and l0.fb_gain > 0.0:
-                            I_fb_e = l0.fb_gain * torch.matmul(zbb_curr[1], w_fb_e_t)
-                        else:
-                            I_fb_e = zeros_bh
-                        v_e_next = l0.alpha * v_e + I_bot_e + I_rec_e + I_fb_e + l0.i_bias - z_e * b_e
-                        v_e = torch.where(act, torch.where(in_ref_e, v_e, v_e_next), zeros_bh)
-                        ref_e_dec = torch.clamp(ref_e - 1, min=0)
-                        ref_e_next = torch.where(fired_e, torch.full_like(ref_e, l0.refractory_steps), ref_e_dec)
-                        ref_e = torch.where(act, ref_e_next, zeros_ref)
-                        a_e = torch.where(act, l0.rho * a_e + z_e, zeros_bh)
                 else:
                     if use_err_circ and h_hat[k - 1] is not None:
                         z_prev_l = zbb_curr[k - 1]
@@ -702,10 +678,7 @@ class BiCycleHCPv2Network(nn.Module):
                     u_bot_hist[k][s] = u_bot_k
 
                 # Adjacent top-down feedback drive
-                if h_hat[k] is not None:
-                    I_fb = layer.fb_gain * h_hat[k]
-                else:
-                    I_fb = zeros_bh
+                I_fb = layer.fb_gain * h_hat[k] if h_hat[k] is not None else zeros_bh
 
                 # Long-range skip feedback drive (top layer -> phoneme layer)
                 if w_skip_t[k] is not None and layer.skip_gain > 0.0:
@@ -751,8 +724,6 @@ class BiCycleHCPv2Network(nn.Module):
         else:
             h_100 = [zbb_frame_sum[k] / float(R) for k in range(L)]
 
-        h_l1_ema = (zbb_e_frame_sum / float(R)) if run_l1_ema else None
-
         fr_hz = [
             float((spike_counts[k] / valid_steps).mean().item() * (1000.0 / cfg.dt))
             for k in range(L)
@@ -760,7 +731,6 @@ class BiCycleHCPv2Network(nn.Module):
 
         return {
             "h_100": h_100,
-            "h_l1_ema": h_l1_ema,
             "fr_hz": fr_hz,
             "m_seq_t": m_seq_t,
             "valid_steps": valid_steps,
@@ -781,10 +751,10 @@ class BiCycleHCPv2Network(nn.Module):
 # 2. 局所損失 & 勾配計算関数群
 # =============================================================================
 def _multi_horizon_cpc_loss_and_grad(
-    h_k: torch.Tensor,                      # (B, T_f, H)
-    tgt_k: torch.Tensor,                    # (B, T_f, D_tgt)
-    mask_f: torch.Tensor,                   # (B, T_f)
-    lengths: torch.Tensor,                  # (B,)
+    h_k: torch.Tensor,                                   # (B, T_f, H)
+    tgt_k: torch.Tensor,                                 # (B, T_f, D_tgt)
+    mask_f: torch.Tensor,                                # (B, T_f)
+    lengths: torch.Tensor,                               # (B,)
     horizons: Tuple[int, ...],
     tau: float,
     neg_intra: int,
@@ -792,19 +762,19 @@ def _multi_horizon_cpc_loss_and_grad(
     guard: int,
     weight: float,
     train: bool,
-    shared_w_fb: Optional[nn.Parameter] = None,
-    shared_fb_mask: Optional[torch.Tensor] = None,
+    shared_lower_layer: Optional[BiCycleV2CorticalLayer] = None,
     pred_heads: Optional[nn.ModuleList] = None,
 ) -> Tuple[float, float, torch.Tensor]:
     """
     Causal multi-horizon InfoNCE.
-      - If `shared_w_fb` is provided: uses the SINGLE shared feedback matrix
-        (W_fb * fb_mask) for all horizons in `horizons` (Unified FB-CPC).
-      - Otherwise: uses separate `pred_heads[h_idx]` per horizon (e.g. L1 Self-CPC).
+      - If `shared_lower_layer` is provided: uses `shared_lower_layer.get_effective_w_fb()`
+        (Unified FB-CPC with full Weight Normalization; autograd updates w_fb & g_fb).
+      - Otherwise: uses `pred_heads[h_idx]` per horizon (e.g. L1 fbank CPC).
     """
     B, T_f, _ = h_k.shape
     dev = h_k.device
-    h_leaf = h_k.detach().requires_grad_(train)
+    do_back = bool(train and weight > 0.0)
+    h_leaf = h_k.detach().requires_grad_(do_back)
     tgt_norm = F.normalize(tgt_k.detach(), dim=-1, eps=1e-8)
 
     valid_mask = mask_f > 0.5
@@ -816,8 +786,9 @@ def _multi_horizon_cpc_loss_and_grad(
     total_correct = 0
 
     shared_preds = None
-    if shared_w_fb is not None:
-        w_eff = shared_w_fb * shared_fb_mask if shared_fb_mask is not None else shared_w_fb
+    if shared_lower_layer is not None:
+        w_eff = shared_lower_layer.get_effective_w_fb()
+        assert w_eff is not None
         shared_preds = F.normalize(F.linear(h_leaf, w_eff), dim=-1, eps=1e-8)
 
     for h_idx, delta in enumerate(horizons):
@@ -861,8 +832,8 @@ def _multi_horizon_cpc_loss_and_grad(
     if total_pairs == 0:
         return 0.0, 0.0, torch.zeros_like(h_k)
 
-    loss_for_grad = (weight / (float(B) * float(len(horizons)))) * total_loss_sum
-    if train:
+    if do_back:
+        loss_for_grad = (weight / (float(B) * float(len(horizons)))) * total_loss_sum
         loss_for_grad.backward()
         d_h = h_leaf.grad.detach() * mask_f.unsqueeze(-1)
     else:
@@ -947,7 +918,7 @@ def _same_frame_align_loss_and_grad(
 def _ntp_loss_and_grad(
     h_top: torch.Tensor,              # (B, T_f, H)
     next_word_ids: torch.Tensor,      # (B, T_f) long (-100 ignored)
-    boundary_mask: torch.Tensor,      # (B, T_f) float (1 at token boundary frames)
+    boundary_mask: torch.Tensor,      # (B, T_f) float
     ntp_head: nn.Linear,
     weight: float,
     train: bool,
@@ -959,8 +930,9 @@ def _ntp_loss_and_grad(
     if n_tok == 0:
         return 0.0, 0.0, torch.zeros_like(h_top)
 
-    h_leaf = h_top.detach().requires_grad_(train)
-    logits = ntp_head(h_leaf)  # (B, T_f, V)
+    do_back = bool(train and weight > 0.0)
+    h_leaf = h_top.detach().requires_grad_(do_back)
+    logits = ntp_head(h_leaf)
     logits_sel = logits[eff_mask]
     tgts_sel = next_word_ids[eff_mask]
 
@@ -968,7 +940,7 @@ def _ntp_loss_and_grad(
     acc = float((logits_sel.argmax(dim=-1) == tgts_sel).float().mean().item())
     loss_val = float(ce_sum.item()) / float(n_tok)
 
-    if train:
+    if do_back:
         ((weight / float(B)) * ce_sum).backward()
         d_h = h_leaf.grad.detach() * eff_mask.float().unsqueeze(-1)
     else:
@@ -994,8 +966,8 @@ def _accumulate_local_eprop_grads(
 ) -> None:
     """
     Computes exact layer-local e-prop gradients for all active synapses in `dyn`
-    and ACCUMULATES them into `.grad` (preserving any unified FB-CPC gradients
-    already placed in `w_fb.grad`).
+    and ACCUMULATES them into `.grad`. For Weight-Normalized W_fb = g_fb * w_hat,
+    computes exact gradients for both `g_fb` (magnitude) and `w_fb` (tangent direction).
     """
     cfg = model.cfg
     L = model.n_layers
@@ -1045,7 +1017,6 @@ def _accumulate_local_eprop_grads(
             _add_grad(layer.w_bottom, g_bot)
 
         # 3) Stabilized Thalamic Gate local gradients (via L1 Mv and w_bottom[0])
-        #    g = 1 + 0.5 * tanh(logit)  =>  dg/d(logit) = 0.5 * (1 - 4*(g - 1)^2)
         if (
             k == 0
             and update_l1_gate
@@ -1066,13 +1037,37 @@ def _accumulate_local_eprop_grads(
             _add_grad(model.w_gate_top, torch.matmul(delta_g.t(), ztop_prev))
             _add_grad(model.b_gate, delta_g.sum(dim=0))
 
-        # 4) Adjacent top-down feedback weights
+        # 4) Adjacent top-down feedback weights (Full WeightNorm: W_eff = g_fb * w_hat)
         if layer.w_fb is not None and layer.fb_gain > 0.0:
-            g_fb = (
-                layer.fb_gain
-                * torch.matmul(Mv_shift.t(), zbb_hist[k + 1][:-1].reshape((T - 1) * B, H))
-                * layer.fb_mask
+            g_fb_eff = layer.fb_gain * torch.matmul(
+                Mv_shift.t(), zbb_hist[k + 1][:-1].reshape((T - 1) * B, H)
             )
+            if layer.fb_mask is not None:
+                g_fb_eff = g_fb_eff * layer.fb_mask
+
+            if layer.fb_weight_norm:
+                w_masked = layer.w_fb * layer.fb_mask if layer.fb_mask is not None else layer.w_fb
+                row_norm = w_masked.norm(dim=-1, keepdim=True).clamp(min=1e-6)
+                w_hat = w_masked / row_norm
+                dot = (g_fb_eff * w_hat).sum(dim=-1, keepdim=True)
+
+                if layer.g_fb is not None:
+                    g_clamped = layer.g_fb.clamp(min=layer.fb_g_min, max=layer.fb_g_max)
+                    # Gradient wrt learnable row scale g_fb (zeroed if active mask is empty)
+                    g_scale_grad = dot
+                    if layer.fb_mask is not None:
+                        active = layer.fb_mask.sum(dim=-1, keepdim=True) > 0
+                        g_scale_grad = torch.where(active, g_scale_grad, torch.zeros_like(g_scale_grad))
+                    _add_grad(layer.g_fb, g_scale_grad)
+                    g_fb = g_clamped * (g_fb_eff - dot * w_hat) / row_norm
+                else:
+                    g_fb = (g_fb_eff - dot * w_hat) / row_norm
+
+                if layer.fb_mask is not None:
+                    g_fb = g_fb * layer.fb_mask
+            else:
+                g_fb = g_fb_eff
+
             _add_grad(layer.w_fb, g_fb)
 
         # 5) Long-range skip feedback weights (top -> phoneme layer)
@@ -1101,18 +1096,6 @@ def _accumulate_local_eprop_grads(
                 _add_grad(layer.w_lex, g_lex)
 
 
-@torch.no_grad()
-def _update_l1_ema(model: BiCycleHCPv2Network) -> None:
-    if not model.has_l1_ema:
-        return
-    d = model.cfg.l1_ema_decay
-    l0 = model.layers[0]
-    model.l1_w_bot_ema.mul_(d).add_(l0.w_bottom, alpha=1.0 - d)
-    model.l1_w_rec_ema.mul_(d).add_(l0.w_rec * l0.rec_mask, alpha=1.0 - d)
-    if l0.w_fb is not None and l0.fb_mask is not None and model.l1_w_fb_ema is not None:
-        model.l1_w_fb_ema.mul_(d).add_(l0.w_fb * l0.fb_mask, alpha=1.0 - d)
-
-
 def _step_and_remask(
     model: BiCycleHCPv2Network,
     optimizer: torch.optim.Optimizer,
@@ -1122,9 +1105,9 @@ def _step_and_remask(
         for layer in model.layers:
             if layer.w_rec.grad is not None:
                 layer.w_rec.grad.mul_(layer.rec_mask)
-            if layer.w_fb is not None and layer.w_fb.grad is not None:
+            if layer.w_fb is not None and layer.w_fb.grad is not None and layer.fb_mask is not None:
                 layer.w_fb.grad.mul_(layer.fb_mask)
-            if layer.w_skip is not None and layer.w_skip.grad is not None:
+            if layer.w_skip is not None and layer.w_skip.grad is not None and layer.skip_mask is not None:
                 layer.w_skip.grad.mul_(layer.skip_mask)
 
         trainable = [p for p in model.parameters() if p.grad is not None]
@@ -1134,30 +1117,26 @@ def _step_and_remask(
 
         for layer in model.layers:
             layer.w_rec.mul_(layer.rec_mask)
-            if layer.w_fb is not None:
+            if layer.w_fb is not None and layer.fb_mask is not None:
                 layer.w_fb.mul_(layer.fb_mask)
-                if model.cfg.fb_norm_preserve and layer.fb_mask is not None:
-                    active_rows = layer.fb_mask.sum(dim=-1, keepdim=True) > 0
-                    row_norm = layer.w_fb.norm(dim=-1, keepdim=True).clamp(min=1e-6)
-                    layer.w_fb.copy_(torch.where(active_rows, layer.w_fb / row_norm, layer.w_fb))
-            if layer.w_skip is not None:
+            if layer.g_fb is not None:
+                layer.g_fb.clamp_(min=layer.fb_g_min, max=layer.fb_g_max)
+            if layer.w_skip is not None and layer.skip_mask is not None:
                 layer.w_skip.mul_(layer.skip_mask)
-
-        _update_l1_ema(model)
 
 
 def compute_a2b_align_weight(cfg: BiCycleHCPv2Config, epoch: int) -> float:
-    """Computes warmed-up A->B alignment weight for the given 1-based epoch."""
-    if not cfg.symmetric_align or cfg.lambda_align <= 0.0 or cfg.align_a2b_max_weight <= 0.0:
+    """Gentle linear ramp for A->B alignment so Phase B forms structure first."""
+    if cfg.lambda_align_a2b <= 0.0:
         return 0.0
-    if epoch <= cfg.align_a2b_warmup_epochs:
-        return 0.0
-    ramp = min(1.0, float(epoch - cfg.align_a2b_warmup_epochs) / 3.0)
-    return cfg.lambda_align * cfg.align_a2b_max_weight * ramp
+    if cfg.align_a2b_warmup_epochs <= 0:
+        return cfg.lambda_align_a2b
+    ramp = min(1.0, float(epoch) / float(cfg.align_a2b_warmup_epochs + 1))
+    return cfg.lambda_align_a2b * ramp
 
 
 # =============================================================================
-# 3. 1 バッチの統一学習 (Phase A + Phase B 同時更新 / Phase C テキスト単体)
+# 3. 1 バッチの概念主導 Wake-Sleep 学習 (Phase B 生成 + Phase A 認識)
 # =============================================================================
 def run_batch_bicycle_hcp_v2(
     model: BiCycleHCPv2Network,
@@ -1195,22 +1174,7 @@ def run_batch_bicycle_hcp_v2(
         optimizer.zero_grad(set_to_none=True)
 
     # -------------------------------------------------------------------------
-    # Forward Pass 1: Phase A (Audio Clamped; discrete ports = 0)
-    # -------------------------------------------------------------------------
-    dyn_a = model.forward_dynamics(
-        audio_features=feats_dev,
-        phoneme_onehot=None,
-        word_ids=None,
-        mask_f=mask_dev,
-        save_for_eprop=train,
-        compute_l1_ema=model.has_l1_ema,
-    )
-    h_aud: List[torch.Tensor] = dyn_a["h_100"]               # type: ignore
-    h_l1_ema: Optional[torch.Tensor] = dyn_a["h_l1_ema"]     # type: ignore
-    fr_a: List[float] = dyn_a["fr_hz"]                       # type: ignore
-
-    # -------------------------------------------------------------------------
-    # Forward Pass 2: Phase B (Discrete Clamped; audio = 0)
+    # Pass 1: Phase B (Sleep / Concept-Driven Top-Down Generation; audio = 0)
     # -------------------------------------------------------------------------
     dyn_b = None
     h_lang: Optional[List[torch.Tensor]] = None
@@ -1222,153 +1186,36 @@ def run_batch_bicycle_hcp_v2(
             word_ids=w_ids_dev,
             mask_f=mask_dev,
             save_for_eprop=train,
-            compute_l1_ema=False,
         )
         h_lang = dyn_b["h_100"]  # type: ignore
         fr_b = dyn_b["fr_hz"]    # type: ignore
 
     # -------------------------------------------------------------------------
-    # Phase A Local Losses: L1 EMA Self-CPC (+ Aux Fbank) + L2..L Unified FB-CPC + Aux Phn + A->B Align
+    # Pass 2: Phase A (Wake / Audio Recognition; discrete ports = 0)
     # -------------------------------------------------------------------------
-    d_h_a: List[torch.Tensor] = [torch.zeros_like(h_aud[k]) for k in range(L)]
-    cpc_losses: List[float] = []
-    cpc_accs: List[float] = []
-
-    # L1 Primary CPC (EMA self-latent target or direct fbank)
-    if cfg.l1_cpc_target == "self":
-        l1_tgt = h_l1_ema if h_l1_ema is not None else h_aud[0]
-    else:
-        l1_tgt = feats_dev
-
-    l0, a0, dh0 = _multi_horizon_cpc_loss_and_grad(
-        h_k=h_aud[0],
-        tgt_k=l1_tgt,
+    dyn_a = model.forward_dynamics(
+        audio_features=feats_dev,
+        phoneme_onehot=None,
+        word_ids=None,
         mask_f=mask_dev,
-        lengths=lens_dev,
-        horizons=cfg.cpc_horizons[0],
-        tau=cfg.cpc_temperature,
-        neg_intra=cfg.cpc_neg_intra,
-        neg_cross=cfg.cpc_neg_cross,
-        guard=cfg.cpc_neg_guard,
-        weight=cfg.lambda_cpc,
-        train=train,
-        pred_heads=model.l1_cpc_heads,
+        save_for_eprop=train,
     )
-    cpc_losses.append(l0)
-    cpc_accs.append(a0)
-    d_h_a[0] = d_h_a[0] + dh0
-
-    # L1 Auxiliary Fbank CPC Anchor (prevents slow-feature collapse)
-    l1_fb_loss = 0.0
-    if model.l1_fbank_cpc_heads is not None and cfg.lambda_l1_fbank > 0.0:
-        l0_fb, _, dh0_fb = _multi_horizon_cpc_loss_and_grad(
-            h_k=h_aud[0],
-            tgt_k=feats_dev,
-            mask_f=mask_dev,
-            lengths=lens_dev,
-            horizons=cfg.cpc_horizons[0],
-            tau=cfg.cpc_temperature,
-            neg_intra=cfg.cpc_neg_intra,
-            neg_cross=cfg.cpc_neg_cross,
-            guard=cfg.cpc_neg_guard,
-            weight=cfg.lambda_l1_fbank,
-            train=train,
-            pred_heads=model.l1_fbank_cpc_heads,
-        )
-        l1_fb_loss = l0_fb
-        d_h_a[0] = d_h_a[0] + dh0_fb
-
-    # L2..LL Unified FB-CPC (predicts lower layer using the SAME W_fb[k-1] matrix)
-    for k in range(1, L):
-        if cfg.use_unified_fb_cpc:
-            lower_layer = model.layers[k - 1]
-            lk, ak, dhk = _multi_horizon_cpc_loss_and_grad(
-                h_k=h_aud[k],
-                tgt_k=h_aud[k - 1],
-                mask_f=mask_dev,
-                lengths=lens_dev,
-                horizons=cfg.cpc_horizons[k],
-                tau=cfg.cpc_temperature,
-                neg_intra=cfg.cpc_neg_intra,
-                neg_cross=cfg.cpc_neg_cross,
-                guard=cfg.cpc_neg_guard,
-                weight=cfg.lambda_cpc,
-                train=train,
-                shared_w_fb=lower_layer.w_fb,
-                shared_fb_mask=lower_layer.fb_mask,
-            )
-        else:
-            assert model.sep_cpc_heads is not None
-            lk, ak, dhk = _multi_horizon_cpc_loss_and_grad(
-                h_k=h_aud[k],
-                tgt_k=h_aud[k - 1],
-                mask_f=mask_dev,
-                lengths=lens_dev,
-                horizons=cfg.cpc_horizons[k],
-                tau=cfg.cpc_temperature,
-                neg_intra=cfg.cpc_neg_intra,
-                neg_cross=cfg.cpc_neg_cross,
-                guard=cfg.cpc_neg_guard,
-                weight=cfg.lambda_cpc,
-                train=train,
-                pred_heads=model.sep_cpc_heads[k - 1],
-            )
-        cpc_losses.append(lk)
-        cpc_accs.append(ak)
-        d_h_a[k] = d_h_a[k] + dhk
-
-    # Auxiliary phoneme CE at phn_layer_idx
-    cls_loss_val = 0.0
-    cls_acc39_val = 0.0
-    valid_frames = float(mask_dev.sum().item())
-    if cfg.lambda_cls > 0.0 and valid_frames > 0.0:
-        h_phn_leaf = h_aud[phn_idx].detach().requires_grad_(train)
-        logits_phn = model.phn_cls_head(h_phn_leaf)
-        ce_per_frame = F.cross_entropy(
-            logits_phn.reshape(-1, cfg.n_phonemes),
-            lbl61_dev.reshape(-1),
-            reduction="none",
-        ).view(B, T_f) * mask_dev
-        ce_sum = ce_per_frame.sum()
-        cls_loss_val = float(ce_sum.item()) / valid_frames
-        pred39 = phn61_to_39[logits_phn.argmax(dim=-1)]
-        cls_acc39_val = float(((pred39 == lbl39_dev) & (mask_dev > 0.5)).sum().item()) / valid_frames
-        if train:
-            ((cfg.lambda_cls / float(B)) * ce_sum).backward()
-            d_h_a[phn_idx] = d_h_a[phn_idx] + h_phn_leaf.grad.detach() * mask_dev.unsqueeze(-1)
-
-    # Warmed-up Symmetric Alignment (A -> B direction)
-    w_ab = compute_a2b_align_weight(cfg, epoch)
-    align_a2b_losses: List[float] = [0.0 for _ in range(L)]
-    align_a2b_accs: List[float] = [0.0 for _ in range(L)]
-    if cfg.use_phoneme_clamp and cfg.symmetric_align and cfg.lambda_align > 0.0 and h_lang is not None:
-        for k in range(L):
-            proj_k = model.align_heads_a2b[k] if model.align_heads_a2b is not None else None
-            al_l, al_a, dh_al = _same_frame_align_loss_and_grad(
-                h_src=h_aud[k],
-                h_tgt=h_lang[k],
-                mask_f=mask_dev,
-                lengths=lens_dev,
-                proj_head=proj_k,
-                tau=cfg.cpc_temperature,
-                neg_intra=cfg.cpc_neg_intra,
-                neg_cross=cfg.cpc_neg_cross,
-                guard=cfg.cpc_neg_guard,
-                weight=w_ab,
-                train=train,
-            )
-            align_a2b_losses[k] = al_l
-            align_a2b_accs[k] = al_a
-            if w_ab > 0.0:
-                d_h_a[k] = d_h_a[k] + dh_al
+    h_aud: List[torch.Tensor] = dyn_a["h_100"]  # type: ignore
+    fr_a: List[float] = dyn_a["fr_hz"]          # type: ignore
 
     # -------------------------------------------------------------------------
-    # Phase B Local Losses: B->A Align + L1 TD Acoustic + Optional L4 NTP
+    # Phase B Local Losses (Concept-Driven Anchor):
+    #   - L1: Top-down acoustic grounding (h_lang[0] -> fbank)
+    #   - L2..L: Unified W_fb hierarchical future CPC
+    #   - L4 (Stage 2): Next-Token Prediction
+    #   - Optional B->A alignment (default: 0.0)
     # -------------------------------------------------------------------------
-    align_b2a_losses: List[float] = [0.0 for _ in range(L)]
-    align_b2a_accs: List[float] = [0.0 for _ in range(L)]
     td_aud_loss_val = 0.0
     td_aud_acc_val = 0.0
+    cpc_b_losses: List[float] = []
+    cpc_b_accs: List[float] = []
+    align_b2a_losses: List[float] = [0.0 for _ in range(L)]
+    align_b2a_accs: List[float] = [0.0 for _ in range(L)]
     ntp_loss_val = 0.0
     ntp_acc_val = 0.0
 
@@ -1376,26 +1223,7 @@ def run_batch_bicycle_hcp_v2(
     if cfg.use_phoneme_clamp and h_lang is not None and dyn_b is not None:
         d_h_b = [torch.zeros_like(h_lang[k]) for k in range(L)]
 
-        if cfg.lambda_align > 0.0:
-            for k in range(L):
-                proj_k = model.align_heads_b2a[k] if model.align_heads_b2a is not None else None
-                al_l, al_a, dh_al = _same_frame_align_loss_and_grad(
-                    h_src=h_lang[k],
-                    h_tgt=h_aud[k],
-                    mask_f=mask_dev,
-                    lengths=lens_dev,
-                    proj_head=proj_k,
-                    tau=cfg.cpc_temperature,
-                    neg_intra=cfg.cpc_neg_intra,
-                    neg_cross=cfg.cpc_neg_cross,
-                    guard=cfg.cpc_neg_guard,
-                    weight=cfg.lambda_align,
-                    train=train,
-                )
-                align_b2a_losses[k] = al_l
-                align_b2a_accs[k] = al_a
-                d_h_b[k] = d_h_b[k] + dh_al
-
+        # 1) L1 Top-down acoustic grounding (Concept -> Acoustic spectrum)
         if cfg.lambda_td_aud > 0.0:
             td_l, td_a, dh_td = _same_frame_align_loss_and_grad(
                 h_src=h_lang[0],
@@ -1414,7 +1242,65 @@ def run_batch_bicycle_hcp_v2(
             td_aud_acc_val = td_a
             d_h_b[0] = d_h_b[0] + dh_td
 
-        # Stage 2: L4 Self-Learned Next-Token Prediction (NTP)
+        # 2) L2..L Top-down Unified FB-CPC (propagates temporal concept structure downward)
+        for k in range(1, L):
+            if cfg.use_unified_fb_cpc:
+                lk, ak, dhk = _multi_horizon_cpc_loss_and_grad(
+                    h_k=h_lang[k],
+                    tgt_k=h_lang[k - 1],
+                    mask_f=mask_dev,
+                    lengths=lens_dev,
+                    horizons=cfg.cpc_horizons[k],
+                    tau=cfg.cpc_temperature,
+                    neg_intra=cfg.cpc_neg_intra,
+                    neg_cross=cfg.cpc_neg_cross,
+                    guard=cfg.cpc_neg_guard,
+                    weight=cfg.lambda_cpc_b,
+                    train=train,
+                    shared_lower_layer=model.layers[k - 1],
+                )
+            else:
+                assert model.sep_cpc_heads is not None
+                lk, ak, dhk = _multi_horizon_cpc_loss_and_grad(
+                    h_k=h_lang[k],
+                    tgt_k=h_lang[k - 1],
+                    mask_f=mask_dev,
+                    lengths=lens_dev,
+                    horizons=cfg.cpc_horizons[k],
+                    tau=cfg.cpc_temperature,
+                    neg_intra=cfg.cpc_neg_intra,
+                    neg_cross=cfg.cpc_neg_cross,
+                    guard=cfg.cpc_neg_guard,
+                    weight=cfg.lambda_cpc_b,
+                    train=train,
+                    pred_heads=model.sep_cpc_heads[k - 1],
+                )
+            cpc_b_losses.append(lk)
+            cpc_b_accs.append(ak)
+            d_h_b[k] = d_h_b[k] + dhk
+
+        # 3) Optional B->A alignment (disabled by default in concept-driven mode)
+        if cfg.lambda_align_b2a > 0.0:
+            for k in range(L):
+                proj_k = model.align_heads_b2a[k] if model.align_heads_b2a is not None else None
+                al_l, al_a, dh_al = _same_frame_align_loss_and_grad(
+                    h_src=h_lang[k],
+                    h_tgt=h_aud[k],
+                    mask_f=mask_dev,
+                    lengths=lens_dev,
+                    proj_head=proj_k,
+                    tau=cfg.cpc_temperature,
+                    neg_intra=cfg.cpc_neg_intra,
+                    neg_cross=cfg.cpc_neg_cross,
+                    guard=cfg.cpc_neg_guard,
+                    weight=cfg.lambda_align_b2a,
+                    train=train,
+                )
+                align_b2a_losses[k] = al_l
+                align_b2a_accs[k] = al_a
+                d_h_b[k] = d_h_b[k] + dh_al
+
+        # 4) Stage 2: L4 Next-Token Prediction
         if (
             model.ntp_head is not None
             and cfg.lambda_ntp > 0.0
@@ -1434,43 +1320,158 @@ def run_batch_bicycle_hcp_v2(
             d_h_b[L - 1] = d_h_b[L - 1] + dh_ntp
 
     # -------------------------------------------------------------------------
+    # Phase A Local Losses (Wake / Audio Recognition landing in Concept Space):
+    #   - L1: Fbank multi-horizon CPC (primary) + weak A->B align
+    #   - L2..L: A->B concept alignment (primary) + aux unified FB-CPC
+    #   - Phoneme layer: Auxiliary phoneme CE
+    # -------------------------------------------------------------------------
+    d_h_a: List[torch.Tensor] = [torch.zeros_like(h_aud[k]) for k in range(L)]
+
+    # 1) L1 Fbank CPC (continuous acoustic grounding)
+    cpc_l1_loss, cpc_l1_acc, dh0 = _multi_horizon_cpc_loss_and_grad(
+        h_k=h_aud[0],
+        tgt_k=feats_dev,
+        mask_f=mask_dev,
+        lengths=lens_dev,
+        horizons=cfg.cpc_horizons[0],
+        tau=cfg.cpc_temperature,
+        neg_intra=cfg.cpc_neg_intra,
+        neg_cross=cfg.cpc_neg_cross,
+        guard=cfg.cpc_neg_guard,
+        weight=cfg.lambda_cpc_l1,
+        train=train,
+        pred_heads=model.l1_cpc_heads,
+    )
+    d_h_a[0] = d_h_a[0] + dh0
+
+    # 2) L2..L Auxiliary Unified FB-CPC in Phase A
+    cpc_a_mid_losses: List[float] = []
+    cpc_a_mid_accs: List[float] = []
+    for k in range(1, L):
+        if cfg.use_unified_fb_cpc:
+            lk, ak, dhk = _multi_horizon_cpc_loss_and_grad(
+                h_k=h_aud[k],
+                tgt_k=h_aud[k - 1],
+                mask_f=mask_dev,
+                lengths=lens_dev,
+                horizons=cfg.cpc_horizons[k],
+                tau=cfg.cpc_temperature,
+                neg_intra=cfg.cpc_neg_intra,
+                neg_cross=cfg.cpc_neg_cross,
+                guard=cfg.cpc_neg_guard,
+                weight=cfg.lambda_cpc_a_mid,
+                train=train,
+                shared_lower_layer=model.layers[k - 1],
+            )
+        else:
+            assert model.sep_cpc_heads is not None
+            lk, ak, dhk = _multi_horizon_cpc_loss_and_grad(
+                h_k=h_aud[k],
+                tgt_k=h_aud[k - 1],
+                mask_f=mask_dev,
+                lengths=lens_dev,
+                horizons=cfg.cpc_horizons[k],
+                tau=cfg.cpc_temperature,
+                neg_intra=cfg.cpc_neg_intra,
+                neg_cross=cfg.cpc_neg_cross,
+                guard=cfg.cpc_neg_guard,
+                weight=cfg.lambda_cpc_a_mid,
+                train=train,
+                pred_heads=model.sep_cpc_heads[k - 1],
+            )
+        cpc_a_mid_losses.append(lk)
+        cpc_a_mid_accs.append(ak)
+        if cfg.lambda_cpc_a_mid > 0.0:
+            d_h_a[k] = d_h_a[k] + dhk
+
+    # 3) A -> B Concept Alignment (primary objective for upper layers L2..L, gentle at L1)
+    w_a2b = compute_a2b_align_weight(cfg, epoch)
+    align_a2b_losses: List[float] = [0.0 for _ in range(L)]
+    align_a2b_accs: List[float] = [0.0 for _ in range(L)]
+    if cfg.use_phoneme_clamp and h_lang is not None and cfg.lambda_align_a2b > 0.0:
+        for k in range(L):
+            w_k = (w_a2b * cfg.align_l1_scale) if k == 0 else w_a2b
+            proj_k = model.align_heads_a2b[k] if model.align_heads_a2b is not None else None
+            al_l, al_a, dh_al = _same_frame_align_loss_and_grad(
+                h_src=h_aud[k],
+                h_tgt=h_lang[k],
+                mask_f=mask_dev,
+                lengths=lens_dev,
+                proj_head=proj_k,
+                tau=cfg.cpc_temperature,
+                neg_intra=cfg.cpc_neg_intra,
+                neg_cross=cfg.cpc_neg_cross,
+                guard=cfg.cpc_neg_guard,
+                weight=w_k,
+                train=train,
+            )
+            align_a2b_losses[k] = al_l
+            align_a2b_accs[k] = al_a
+            if w_k > 0.0:
+                d_h_a[k] = d_h_a[k] + dh_al
+
+    # 4) Auxiliary phoneme CE at phn_layer_idx
+    cls_loss_val = 0.0
+    cls_acc39_val = 0.0
+    valid_frames = float(mask_dev.sum().item())
+    if cfg.lambda_cls > 0.0 and valid_frames > 0.0:
+        h_phn_leaf = h_aud[phn_idx].detach().requires_grad_(train)
+        logits_phn = model.phn_cls_head(h_phn_leaf)
+        ce_per_frame = F.cross_entropy(
+            logits_phn.reshape(-1, cfg.n_phonemes),
+            lbl61_dev.reshape(-1),
+            reduction="none",
+        ).view(B, T_f) * mask_dev
+        ce_sum = ce_per_frame.sum()
+        cls_loss_val = float(ce_sum.item()) / valid_frames
+        pred39 = phn61_to_39[logits_phn.argmax(dim=-1)]
+        cls_acc39_val = float(((pred39 == lbl39_dev) & (mask_dev > 0.5)).sum().item()) / valid_frames
+        if train:
+            ((cfg.lambda_cls / float(B)) * ce_sum).backward()
+            d_h_a[phn_idx] = d_h_a[phn_idx] + h_phn_leaf.grad.detach() * mask_dev.unsqueeze(-1)
+
+    # -------------------------------------------------------------------------
     # Accumulate strictly local E-prop gradients for both phases & single step
     # -------------------------------------------------------------------------
     if train and optimizer is not None:
-        _accumulate_local_eprop_grads(model, dyn_a, d_h_a, update_l1_gate=True)
         if dyn_b is not None and d_h_b is not None:
             _accumulate_local_eprop_grads(model, dyn_b, d_h_b, update_l1_gate=False)
+        _accumulate_local_eprop_grads(model, dyn_a, d_h_a, update_l1_gate=True)
         _step_and_remask(model, optimizer, grad_clip)
 
-    align_loss_avg = (
-        0.5 * (float(np.mean(align_a2b_losses)) + float(np.mean(align_b2a_losses)))
-        if cfg.symmetric_align else float(np.mean(align_b2a_losses))
-    )
-    align_acc_avg = (
-        0.5 * (float(np.mean(align_a2b_accs)) + float(np.mean(align_b2a_accs)))
-        if cfg.symmetric_align else float(np.mean(align_b2a_accs))
-    )
+    cpc_b_loss_avg = float(np.mean(cpc_b_losses)) if cpc_b_losses else 0.0
+    cpc_b_acc_avg = float(np.mean(cpc_b_accs)) if cpc_b_accs else 0.0
+    cpc_a_mid_loss_avg = float(np.mean(cpc_a_mid_losses)) if cpc_a_mid_losses else 0.0
+    cpc_a_mid_acc_avg = float(np.mean(cpc_a_mid_accs)) if cpc_a_mid_accs else 0.0
+    upper_a2b_loss = float(np.mean(align_a2b_losses[1:])) if L > 1 else align_a2b_losses[0]
+    upper_a2b_acc = float(np.mean(align_a2b_accs[1:])) if L > 1 else align_a2b_accs[0]
+    g_fb_vals = [float(layer.g_fb.mean().item()) for layer in model.layers if layer.g_fb is not None]
+    g_fb_mean = float(np.mean(g_fb_vals)) if g_fb_vals else 1.0
 
     return {
-        "cpc_loss": float(np.mean(cpc_losses)),
-        "cpc_acc": float(np.mean(cpc_accs)),
-        "cpc_l1_loss": cpc_losses[0],
-        "cpc_l1_fb_loss": l1_fb_loss,
-        "cpc_top_loss": cpc_losses[-1],
-        "cls_loss": cls_loss_val,
-        "cls_acc39": cls_acc39_val,
-        "align_loss": align_loss_avg,
-        "align_acc": align_acc_avg,
-        "align_b2a_loss": float(np.mean(align_b2a_losses)),
-        "align_a2b_w": w_ab,
+        "cpc_b_loss": cpc_b_loss_avg,
+        "cpc_b_acc": cpc_b_acc_avg,
         "td_aud_loss": td_aud_loss_val,
         "td_aud_acc": td_aud_acc_val,
+        "cpc_l1_loss": cpc_l1_loss,
+        "cpc_l1_acc": cpc_l1_acc,
+        "cpc_a_mid_loss": cpc_a_mid_loss_avg,
+        "cpc_a_mid_acc": cpc_a_mid_acc_avg,
+        "align_a2b_loss": upper_a2b_loss,
+        "align_a2b_acc": upper_a2b_acc,
+        "align_a2b_l1_acc": align_a2b_accs[0],
+        "align_a2b_w": w_a2b,
+        "align_b2a_loss": float(np.mean(align_b2a_losses)),
+        "cls_loss": cls_loss_val,
+        "cls_acc39": cls_acc39_val,
         "ntp_loss": ntp_loss_val,
         "ntp_acc": ntp_acc_val,
+        "g_fb_mean": g_fb_mean,
         "fr_a_l1": fr_a[0],
         "fr_a_mid": fr_a[min(1, L - 1)],
         "fr_a_top": fr_a[L - 1],
         "fr_b_l1": fr_b[0],
+        "fr_b_mid": fr_b[min(1, L - 1)],
         "fr_b_top": fr_b[L - 1],
     }
 
@@ -1484,15 +1485,14 @@ def run_batch_phase_c_text(
     mask_f: torch.Tensor,              # (B, T_f) float
     lengths: torch.Tensor,             # (B,) long
     device: torch.device,
-    phoneme_onehot: Optional[torch.Tensor] = None,  # Optional G2P phoneme sequence
+    phoneme_onehot: Optional[torch.Tensor] = None,
     train: bool = True,
     grad_clip: float = 1.0,
 ) -> Dict[str, float]:
     """
     Phase C (Text-Only Local E-prop Training for Stage 2):
-      Audio bottom port is clamped to 0. Drives top layer with discrete token IDs
-      (+ optional G2P phonemes) to self-learn causal linguistic context via NTP
-      and top-down unified FB-CPC across cortical layers L2..L.
+      Pure Sleep phase without audio pairs. Drives top layers with discrete token IDs
+      (+ optional G2P phonemes) via L4 NTP and top-down unified FB-CPC.
     """
     cfg = model.cfg
     L = model.n_layers
@@ -1514,7 +1514,6 @@ def run_batch_phase_c_text(
         word_ids=w_ids_dev,
         mask_f=mask_dev,
         save_for_eprop=train,
-        compute_l1_ema=False,
     )
     h_c: List[torch.Tensor] = dyn_c["h_100"]  # type: ignore
     fr_c: List[float] = dyn_c["fr_hz"]        # type: ignore
@@ -1533,9 +1532,8 @@ def run_batch_phase_c_text(
 
     # 2) Top-down Unified FB-CPC for upper layers (L2..LL)
     cpc_losses: List[float] = []
-    if cfg.use_unified_fb_cpc and cfg.lambda_cpc > 0.0:
+    if cfg.use_unified_fb_cpc and cfg.lambda_cpc_b > 0.0:
         for k in range(1, L):
-            lower_layer = model.layers[k - 1]
             lk, _, dhk = _multi_horizon_cpc_loss_and_grad(
                 h_k=h_c[k],
                 tgt_k=h_c[k - 1],
@@ -1546,10 +1544,9 @@ def run_batch_phase_c_text(
                 neg_intra=cfg.cpc_neg_intra,
                 neg_cross=cfg.cpc_neg_cross,
                 guard=cfg.cpc_neg_guard,
-                weight=0.5 * cfg.lambda_cpc,
+                weight=cfg.lambda_cpc_b,
                 train=train,
-                shared_w_fb=lower_layer.w_fb,
-                shared_fb_mask=lower_layer.fb_mask,
+                shared_lower_layer=model.layers[k - 1],
             )
             cpc_losses.append(lk)
             d_h_c[k] = d_h_c[k] + dhk
@@ -1606,11 +1603,10 @@ def run_epoch(
             el = time.time() - t0
             print(
                 f"    [{b_idx:04d}/{len(loader):04d}] ({el/b_idx:.2f}s/b) | "
-                f"CPC:{res['cpc_loss']:.3f}({res['cpc_acc']*100:.1f}%) | "
-                f"Cls39:{res['cls_acc39']*100:.1f}% | "
-                f"Align:{res['align_loss']:.3f}({res['align_acc']*100:.1f}%,ab={res['align_a2b_w']:.2f}) | "
-                f"FR_A({res['fr_a_l1']:.1f},{res['fr_a_mid']:.1f},{res['fr_a_top']:.1f}) "
-                f"FR_B(L1:{res['fr_b_l1']:.1f},Top:{res['fr_b_top']:.1f})"
+                f"B[TD:{res['td_aud_loss']:.2f}({res['td_aud_acc']*100:.1f}%),CPC:{res['cpc_b_loss']:.2f}({res['cpc_b_acc']*100:.1f}%)] | "
+                f"A[A2B:{res['align_a2b_loss']:.2f}({res['align_a2b_acc']*100:.1f}%),L1:{res['cpc_l1_acc']*100:.1f}%,Cls39:{res['cls_acc39']*100:.1f}%] | "
+                f"FR_A({res['fr_a_l1']:.0f},{res['fr_a_mid']:.0f},{res['fr_a_top']:.0f}) "
+                f"FR_B({res['fr_b_l1']:.0f},{res['fr_b_mid']:.0f},{res['fr_b_top']:.0f}) gFB={res['g_fb_mean']:.2f}"
             )
 
     summary = {k: v / max(1, n_b) for k, v in acc.items()}
@@ -1625,7 +1621,7 @@ def compute_scheduled_lr(base_lr: float, epoch: int, lr_decay_every: int, lr_dec
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Train BiCycle-HCP v2.1 (Unified Audio-Linguistic Local E-prop SNN).")
+    parser = argparse.ArgumentParser(description="Train Concept-Driven BiCycle-HCP v2.2 (Wake-Sleep Local E-prop SNN).")
     parser.add_argument("--timit_dir", type=str, required=True)
     parser.add_argument("--hpeprop_dir", type=str, required=True)
     parser.add_argument("--save_dir", type=str, required=True)
@@ -1639,34 +1635,37 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--tau_mem_max", type=float, default=40.0)
     parser.add_argument("--tau_alif_min", type=float, default=100.0)
     parser.add_argument("--tau_alif_max", type=float, default=300.0)
-    parser.add_argument("--fb_gain", type=float, default=0.3)
+    parser.add_argument("--tau_d_min", type=float, default=5.0)
+    parser.add_argument("--tau_d_max", type=float, default=5.0)
+    parser.add_argument("--fb_gain", type=float, default=1.0)
+    parser.add_argument("--fb_g_min", type=float, default=0.5)
+    parser.add_argument("--fb_g_max", type=float, default=3.0)
     parser.add_argument("--skip_gain", type=float, default=0.0, help=">0 enables long-range skip FB (top->phn_layer)")
     parser.add_argument("--err_beta", type=float, default=0.2, help="RMS-scaled error circulation gain")
     parser.add_argument("--phn_in_gain", type=float, default=1.5)
     parser.add_argument("--lex_in_gain", type=float, default=1.5)
     parser.add_argument("--rec_sparsity", type=float, default=0.9)
-    parser.add_argument("--fb_sparsity", type=float, default=0.9)
+    parser.add_argument("--fb_sparsity", type=float, default=0.0, help="v2.2 default: 0.0 (dense W_fb)")
     parser.add_argument("--use_thalamic_gate", action="store_true", default=True)
     parser.add_argument("--no_thalamic_gate", dest="use_thalamic_gate", action="store_false")
-    parser.add_argument("--l1_cpc_target", type=str, default="self", choices=["self", "fbank"])
-    parser.add_argument("--l1_ema_decay", type=float, default=0.99, help="EMA momentum for L1 self-CPC target (0 disables)")
-    parser.add_argument("--lambda_l1_fbank", type=float, default=0.3, help="Aux L1 fbank CPC weight (0 disables)")
     parser.add_argument("--use_unified_fb_cpc", action="store_true", default=True)
     parser.add_argument("--no_unified_fb_cpc", dest="use_unified_fb_cpc", action="store_false")
-    parser.add_argument("--fb_norm_preserve", action="store_true", default=True)
-    parser.add_argument("--no_fb_norm_preserve", dest="fb_norm_preserve", action="store_false")
-    parser.add_argument("--symmetric_align", action="store_true", default=True)
-    parser.add_argument("--asymmetric_align", dest="symmetric_align", action="store_false")
-    parser.add_argument("--align_a2b_warmup_epochs", type=int, default=3)
-    parser.add_argument("--align_a2b_max_weight", type=float, default=0.3)
+    parser.add_argument("--fb_weight_norm", action="store_true", default=True)
+    parser.add_argument("--no_fb_weight_norm", dest="fb_weight_norm", action="store_false")
     parser.add_argument("--align_use_proj", action="store_true", default=False)
     parser.add_argument("--no_phoneme_clamp", action="store_true")
     parser.add_argument("--c_reg", type=float, default=10.0)
     parser.add_argument("--f_target_hz", type=float, default=30.0)
-    parser.add_argument("--lambda_cpc", type=float, default=1.0)
+    # Wake-Sleep loss weights
+    parser.add_argument("--lambda_td_aud", type=float, default=1.0)
+    parser.add_argument("--lambda_cpc_b", type=float, default=1.0)
+    parser.add_argument("--lambda_cpc_l1", type=float, default=1.0)
+    parser.add_argument("--lambda_cpc_a_mid", type=float, default=0.3)
     parser.add_argument("--lambda_cls", type=float, default=0.5)
-    parser.add_argument("--lambda_align", type=float, default=1.0)
-    parser.add_argument("--lambda_td_aud", type=float, default=0.5)
+    parser.add_argument("--lambda_align_a2b", type=float, default=1.0)
+    parser.add_argument("--align_l1_scale", type=float, default=0.25)
+    parser.add_argument("--align_a2b_warmup_epochs", type=int, default=2)
+    parser.add_argument("--lambda_align_b2a", type=float, default=0.0)
     parser.add_argument("--lambda_ntp", type=float, default=1.0)
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--batch_size", type=int, default=16)
@@ -1724,30 +1723,33 @@ def main() -> None:
             rec_sparsity=args.rec_sparsity,
             fb_sparsity=args.fb_sparsity,
             fb_gain=args.fb_gain,
+            fb_g_min=args.fb_g_min,
+            fb_g_max=args.fb_g_max,
             skip_gain=args.skip_gain,
             err_beta=args.err_beta,
             phn_in_gain=args.phn_in_gain,
             lex_in_gain=args.lex_in_gain,
             use_thalamic_gate=args.use_thalamic_gate,
-            l1_cpc_target=args.l1_cpc_target,
-            l1_ema_decay=args.l1_ema_decay,
-            lambda_l1_fbank=args.lambda_l1_fbank,
             use_unified_fb_cpc=args.use_unified_fb_cpc,
-            fb_norm_preserve=args.fb_norm_preserve,
-            symmetric_align=args.symmetric_align,
-            align_a2b_warmup_epochs=args.align_a2b_warmup_epochs,
-            align_a2b_max_weight=args.align_a2b_max_weight,
+            fb_weight_norm=args.fb_weight_norm,
             align_use_proj=args.align_use_proj,
             tau_mem_min=args.tau_mem_min,
             tau_mem_max=args.tau_mem_max,
             tau_alif_min=args.tau_alif_min,
             tau_alif_max=args.tau_alif_max,
+            tau_d_min=args.tau_d_min,
+            tau_d_max=args.tau_d_max,
             c_reg=args.c_reg,
             f_target_hz=args.f_target_hz,
-            lambda_cpc=args.lambda_cpc,
-            lambda_cls=args.lambda_cls,
-            lambda_align=args.lambda_align,
             lambda_td_aud=args.lambda_td_aud,
+            lambda_cpc_b=args.lambda_cpc_b,
+            lambda_cpc_l1=args.lambda_cpc_l1,
+            lambda_cpc_a_mid=args.lambda_cpc_a_mid,
+            lambda_cls=args.lambda_cls,
+            lambda_align_a2b=args.lambda_align_a2b,
+            align_l1_scale=args.align_l1_scale,
+            align_a2b_warmup_epochs=args.align_a2b_warmup_epochs,
+            lambda_align_b2a=args.lambda_align_b2a,
             lambda_ntp=args.lambda_ntp,
             use_phoneme_clamp=(not args.no_phoneme_clamp),
         )
@@ -1776,18 +1778,18 @@ def main() -> None:
         print(f"[Resumed] Loaded {args.resume} (epoch={start_epoch - 1}). Continuing -> {args.epochs:02d}.")
     else:
         print(
-            f"Initialized BiCycle-HCP v2.1 {cfg.n_layers}L{cfg.n_hidden} on {device} | "
+            f"Initialized Concept-Driven BiCycle-HCP v2.2 {cfg.n_layers}L{cfg.n_hidden} on {device} | "
             f"encoder_nonzero={p_info['encoder_nonzero']:,} ({p_info['encoder_nonzero']/1e6:.2f}M) | "
-            f"gate={cfg.use_thalamic_gate}(tanh), l1_cpc={cfg.l1_cpc_target}(ema={cfg.l1_ema_decay},fb={cfg.lambda_l1_fbank}), "
-            f"unified_fb={cfg.use_unified_fb_cpc}(norm={cfg.fb_norm_preserve}), err_beta={cfg.err_beta}(rms), "
-            f"sym_align={cfg.symmetric_align}(warm={cfg.align_a2b_warmup_epochs},max={cfg.align_a2b_max_weight}), "
-            f"phn_layer=L{cfg.resolved_phoneme_layer_idx+1} | "
-            f"tau_mem={[round(x,1) for x in cfg.tau_mems]}, tau_alif={[round(x,1) for x in cfg.tau_alifs]}"
+            f"fb_sp={cfg.fb_sparsity}, fb_gain={cfg.fb_gain}, wnorm={cfg.fb_weight_norm}(g=[{cfg.fb_g_min},{cfg.fb_g_max}]), "
+            f"err_beta={cfg.err_beta}(rms), gate={cfg.use_thalamic_gate}(tanh), proj={cfg.align_use_proj} | "
+            f"B(td={cfg.lambda_td_aud},cpc={cfg.lambda_cpc_b},b2a={cfg.lambda_align_b2a}) "
+            f"A(a2b={cfg.lambda_align_a2b}[l1x{cfg.align_l1_scale},w={cfg.align_a2b_warmup_epochs}],l1={cfg.lambda_cpc_l1},mid={cfg.lambda_cpc_a_mid},cls={cfg.lambda_cls}) | "
+            f"tau_mem={[round(x,1) for x in cfg.tau_mems]}, tau_alif={[round(x,1) for x in cfg.tau_alifs]}, tau_d={[round(x,1) for x in cfg.tau_ds]}"
         )
 
     meta = {
         "created_at": datetime.now().isoformat(timespec="seconds"),
-        "task": "bicycle_hcp_v2_1_unified_local_eprop",
+        "task": "bicycle_hcp_v2_2_concept_driven_wakesleep_wnorm",
         "timit_dir": os.path.abspath(args.timit_dir),
         "params": p_info,
         "epochs": args.epochs,
@@ -1803,13 +1805,20 @@ def main() -> None:
         for pg in optimizer.param_groups:
             pg["lr"] = lr_now
 
-        w_ab_now = compute_a2b_align_weight(cfg, ep)
-        print(f"\n--- Epoch {ep:02d}/{args.epochs:02d} (lr={lr_now:.2e}, a2b_w={w_ab_now:.2f}) ---")
+        w_a2b_now = compute_a2b_align_weight(cfg, ep)
+        print(f"\n--- Epoch {ep:02d}/{args.epochs:02d} (lr={lr_now:.2e}, a2b_w={w_a2b_now:.2f}) ---")
         tr = run_epoch(model, train_loader, optimizer, phn61_to_39, device, epoch=ep, grad_clip=args.grad_clip)
         dv = run_epoch(model, dev_loader, None, phn61_to_39, device, epoch=ep, grad_clip=args.grad_clip)
 
-        # Constant selection metric across all epochs (independent of A->B warmup)
-        dev_score = dv["cpc_loss"] + 0.5 * dv["cls_loss"] + 0.5 * dv["align_loss"] + 0.5 * dv["ntp_loss"]
+        # Constant selection metric combining Wake (A->B + L1 + Cls) and Sleep (TD + CPC_B)
+        dev_score = (
+            dv["align_a2b_loss"]
+            + 0.5 * dv["cpc_l1_loss"]
+            + 0.5 * dv["cls_loss"]
+            + 0.5 * dv["td_aud_loss"]
+            + 0.5 * dv["cpc_b_loss"]
+            + 0.5 * dv["ntp_loss"]
+        )
         is_best = dev_score < best_score
         if is_best:
             best_score = dev_score
@@ -1838,9 +1847,11 @@ def main() -> None:
         tot_min = (tr["elapsed_sec"] + dv["elapsed_sec"]) / 60.0
         print(
             f"Epoch {ep:02d}/{args.epochs:02d} ({tot_min:.2f} min) | "
-            f"Train CPC:{tr['cpc_loss']:.3f}({tr['cpc_acc']*100:.1f}%), Cls39:{tr['cls_acc39']*100:.1f}%, Align:{tr['align_acc']*100:.1f}% | "
-            f"Dev CPC:{dv['cpc_loss']:.3f}({dv['cpc_acc']*100:.1f}%), Cls39:{dv['cls_acc39']*100:.1f}%, Align:{dv['align_acc']*100:.1f}% "
-            f"{'[BEST]' if is_best else ''}"
+            f"Train B[TD:{tr['td_aud_acc']*100:.1f}%,CPC:{tr['cpc_b_acc']*100:.1f}%] "
+            f"A[A2B:{tr['align_a2b_acc']*100:.1f}%,L1:{tr['cpc_l1_acc']*100:.1f}%,Cls39:{tr['cls_acc39']*100:.1f}%] | "
+            f"Dev B[TD:{dv['td_aud_acc']*100:.1f}%,CPC:{dv['cpc_b_acc']*100:.1f}%] "
+            f"A[A2B:{dv['align_a2b_acc']*100:.1f}%,L1:{dv['cpc_l1_acc']*100:.1f}%,Cls39:{dv['cls_acc39']*100:.1f}%] "
+            f"(score={dev_score:.3f}, gFB={dv['g_fb_mean']:.2f}) {'[BEST]' if is_best else ''}"
         )
 
     print(f"\n[Done] Best checkpoint saved to: {os.path.join(args.save_dir, 'best_model.pt')} (best_score={best_score:.4f})")
