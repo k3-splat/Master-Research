@@ -7,7 +7,8 @@ with Strictly Local E-prop (NO BPTT, NO Inter-Layer Backpropagation).
 Core Mechanisms:
   1) Concept-Driven Wake-Sleep Cycle (Asymmetric Role Division):
      - Phase B (Sleep / Generative, Concept-Driven):
-         bottom audio = 0, discrete language ports clamped (phonemes / Stage-2 words).
+         bottom audio = 0, discrete language ports clamped (phonemes / Stage-2 words),
+         top-down gain = fb_gain_b (default 0.8).
          Defines a clean, speaker-invariant concept space h_lang and trains top-down
          generation via:
            * L1 top-down acoustic grounding (td_aud InfoNCE: h_lang[0] -> fbank)
@@ -15,16 +16,17 @@ Core Mechanisms:
            * Optional L4 Next-Token Prediction (Stage 2)
          (B->A alignment is 0 by default so concept space is not polluted by audio noise.)
      - Phase A (Wake / Recognition, Audio-Only — identical to inference):
-         bottom audio = fbank (+ thalamic gate), discrete ports = 0.
+         bottom audio = fbank (+ thalamic gate), discrete ports = 0,
+         top-down gain = fb_gain (fb_gain_a, default 0.3).
          Maps audio into the Phase-B concept space via:
            * L1: fbank multi-horizon CPC (continuous acoustic grounding) + weak A->B align
            * L2..L: A->B concept alignment (primary) + auxiliary unified FB-CPC + aux phoneme CE
      - Phase C (Text-Only Inner Speech, Stage 2):
-         Drives top layers with discrete token IDs only (L4 NTP + top-down unified FB-CPC).
-  2) Dense Unified W_fb with Full Weight Normalization:
-     W_fb_eff = g_fb * (W_fb / ||W_fb||_2), where learnable row scales g_fb in [fb_g_min, fb_g_max]
-     decouple top-down current magnitude (firing rate homeostasis in Phase B) from
-     prediction direction (CPC). Local E-prop applies exact gradients for both g_fb and W_fb.
+         Drives top layers with discrete token IDs only (fb_gain_b, L4 NTP + top-down unified FB-CPC).
+  2) Dense Unified W_fb with Unit-Norm Direction Weight Normalization & ACh-like Gain Switching:
+     Single shared matrix W_fb_eff = W_fb / ||W_fb||_2 per layer boundary (no learnable g_fb),
+     paired with phase-dependent scalar gain (fb_gain_a for Wake/inference, fb_gain_b for Sleep/Text).
+     Local E-prop applies exact tangent-space projection scaled by the active pass's fb_gain_used.
   3) RMS-Scaled Residual Error Circulation & Stabilized Thalamic Gate:
      u_bot_{k+1} = zbb_k + err_beta * rms(zbb_k) * tanh(LN(zbb_k) - LN(h_hat_k)),
      g^t = 1 + 0.5 * tanh(W_g1 zbb_1 + W_gtop zbb_L + b_g) in (0.5, 1.5).
@@ -34,13 +36,12 @@ Stage 1 Example (3L512, TIMIT phonemes):
         --timit_dir Code/HP_E-prop/data/processed/timit_v1 \
         --hpeprop_dir Code/HP_E-prop \
         --save_dir Code/comparison_basemodel/runs/bicycle_hcp_v2_2_3L512_timit_20ep \
-        --n_layers 3 --n_hidden 512 --fb_sparsity 0.0 --fb_gain 1.0 \
-        --fb_g_min 0.5 --fb_g_max 3.0 --err_beta 0.2 \
-        --use_thalamic_gate --use_unified_fb_cpc --fb_weight_norm \
+        --n_layers 3 --n_hidden 512 --fb_sparsity 0.0 --fb_gain_a 0.3 --fb_gain_b 0.8 \
+        --err_beta 0.2 --use_thalamic_gate --use_unified_fb_cpc --fb_weight_norm \
         --lambda_td_aud 1.0 --lambda_cpc_b 1.0 --lambda_cpc_l1 1.0 \
         --lambda_cpc_a_mid 0.3 --lambda_align_a2b 1.0 --align_l1_scale 0.25 \
         --lambda_align_b2a 0.0 --align_a2b_warmup_epochs 2 \
-        --epochs 20 --batch_size 16 --lr 0.001 --device cuda
+        --epochs 20 --batch_size 16 --lr 0.0005 --device cuda
 """
 
 from __future__ import annotations
@@ -85,16 +86,15 @@ class BiCycleHCPv2Config:
     rec_sparsity: float = 0.9
     fb_sparsity: float = 0.0          # v2.2: dense W_fb by default for rich top-down generation
     skip_sparsity: float = 0.95
-    fb_gain: float = 1.0              # Top-down feedback base gain (1.0 matches bottom-up scale)
-    fb_g_min: float = 0.5             # Min clamp for learnable WeightNorm row scale g_fb
-    fb_g_max: float = 3.0             # Max clamp for learnable WeightNorm row scale g_fb
+    fb_gain: float = 0.3              # Phase A (Wake) & inference top-down feedback gain
+    fb_gain_b: float = 0.8            # Phase B (Sleep) & Phase C (text-only) top-down feedback gain
     skip_gain: float = 0.0            # Long-range skip feedback gain (top -> phoneme_layer_idx)
     err_beta: float = 0.2             # RMS-scaled residual error circulation gain
     phn_in_gain: float = 1.5          # Discrete phoneme clamp gain
     lex_in_gain: float = 1.5          # Discrete lexical (word/subword) clamp gain (Stage 2)
     use_thalamic_gate: bool = True    # Stabilized top-down gain modulation before L1
     use_unified_fb_cpc: bool = True   # Share W_fb as the single predictor matrix for L2..L
-    fb_weight_norm: bool = True       # Forward Weight Normalization g_fb * (W_fb / ||W_fb||_2)
+    fb_weight_norm: bool = True       # Row-L2 unit-norm Weight Normalization on W_fb (no g_fb)
     align_use_proj: bool = False      # False = direct cosine (shared coord system), True = linear proj
     dt: float = 1.0
     frame_repeat_ms: float = 5.0
@@ -202,7 +202,7 @@ class BiCycleV2CorticalLayer(nn.Module):
       - Bottom-up weights w_bottom (H, n_bot)
       - Sparse recurrent weights w_rec (H, H)
       - Optional adjacent top-down feedback/prediction weights w_fb (H, H) for k < L-1
-        with full Weight Normalization: W_fb_eff = g_fb * (W_fb / ||W_fb||_2)
+        with fixed unit row-L2 Weight Normalization: W_fb_eff = W_fb / ||W_fb||_2
       - Optional long-range skip feedback weights w_skip (H, H)
       - Optional discrete phoneme clamp weights w_phn_in (H, n_phonemes)
       - Optional discrete lexical clamp weights w_lex (vocab_size, H)
@@ -230,8 +230,6 @@ class BiCycleV2CorticalLayer(nn.Module):
         self.has_phn_port = has_phn_port
         self.has_lex_port = has_lex_port
         self.fb_weight_norm = bool(cfg.fb_weight_norm)
-        self.fb_g_min = float(cfg.fb_g_min)
-        self.fb_g_max = float(cfg.fb_g_max)
 
         self.alpha = math.exp(-cfg.dt / tau_mem)
         self.rho = math.exp(-cfg.dt / tau_alif)
@@ -264,7 +262,7 @@ class BiCycleV2CorticalLayer(nn.Module):
         self.w_rec = nn.Parameter((torch.randn(n_hidden, n_hidden) / math.sqrt(eff_rec_fan)) * rec_mask)
         self.w_bottom = nn.Parameter(torch.randn(n_hidden, n_bot) / math.sqrt(n_bot))
 
-        # Adjacent top-down feedback/prediction matrix W_fb with learnable row scale g_fb
+        # Adjacent top-down feedback/prediction matrix W_fb (row-L2 normalized to 1.0 when enabled)
         if has_fb:
             if cfg.fb_sparsity > 0.0:
                 fb_mask = (torch.rand(n_hidden, n_hidden) >= cfg.fb_sparsity).float()
@@ -277,14 +275,10 @@ class BiCycleV2CorticalLayer(nn.Module):
                 active_rows = fb_mask.sum(dim=-1, keepdim=True) > 0
                 row_norm = w_fb_init.norm(dim=-1, keepdim=True).clamp(min=1e-6)
                 w_fb_init = torch.where(active_rows, w_fb_init / row_norm, w_fb_init)
-                self.g_fb = nn.Parameter(torch.ones(n_hidden, 1, dtype=torch.float32))
-            else:
-                self.g_fb = None
             self.w_fb = nn.Parameter(w_fb_init)
         else:
             self.register_buffer("fb_mask", None)
             self.w_fb = None
-            self.g_fb = None
 
         # Long-range skip feedback matrix W_skip (top -> phoneme layer)
         if has_skip:
@@ -316,21 +310,17 @@ class BiCycleV2CorticalLayer(nn.Module):
             self.w_lex = None
 
     def get_effective_w_fb(self) -> Optional[torch.Tensor]:
-        """Returns effective W_fb = g_fb * (W_fb_masked / ||W_fb_masked||_2)."""
+        """Returns effective W_fb (masked, and row-L2 normalized to 1.0 if fb_weight_norm=True)."""
         if self.w_fb is None:
             return None
         w = self.w_fb * self.fb_mask if self.fb_mask is not None else self.w_fb
         if self.fb_weight_norm:
             row_norm = w.norm(dim=-1, keepdim=True).clamp(min=1e-6)
-            w_hat = w / row_norm
-            if self.g_fb is not None:
-                g = self.g_fb.clamp(min=self.fb_g_min, max=self.fb_g_max)
-                w = g * w_hat
-            else:
-                w = w_hat
             if self.fb_mask is not None:
                 active = self.fb_mask.sum(dim=-1, keepdim=True) > 0
-                w = torch.where(active, w, torch.zeros_like(w))
+                w = torch.where(active, w / row_norm, torch.zeros_like(w))
+            else:
+                w = w / row_norm
         return w
 
     @torch.no_grad()
@@ -400,7 +390,7 @@ class BiCycleHCPv2Network(nn.Module):
     """
     Concept-Driven (Wake-Sleep) BiCycle-HCP v2.2 SNN.
     Compatible with existing `eval_bicycle_hcp_v2_timit_ctc.py` and
-    `extract_bicycle_hcp_v2_podcast.py`.
+    `extract_bicycle_hcp_v2_podcast.py` (uses `cfg.fb_gain` = `fb_gain_a` at inference).
     """
 
     def __init__(self, cfg: BiCycleHCPv2Config) -> None:
@@ -494,10 +484,8 @@ class BiCycleHCPv2Network(nn.Module):
         for layer in self.layers:
             enc_nz += int(layer.rec_mask.sum().item())
             enc_nz += layer.w_bottom.numel()
-            if layer.w_fb is not None and layer.fb_gain > 0.0:
+            if layer.w_fb is not None and (layer.fb_gain > 0.0 or self.cfg.fb_gain_b > 0.0):
                 enc_nz += int(layer.fb_mask.sum().item())
-                if layer.g_fb is not None:
-                    enc_nz += layer.g_fb.numel()
             if layer.w_skip is not None and layer.skip_gain > 0.0:
                 enc_nz += int(layer.skip_mask.sum().item())
             if layer.w_phn_in is not None:
@@ -514,11 +502,13 @@ class BiCycleHCPv2Network(nn.Module):
         word_ids: Optional[torch.Tensor],         # (B, n_frames) long or None (Stage 2)
         mask_f: torch.Tensor,                     # (B, n_frames)
         save_for_eprop: bool = False,
+        fb_gain_override: Optional[float] = None, # None -> cfg.fb_gain (Phase A / inference)
     ) -> Dict[str, object]:
         """
         Strictly causal 1 ms closed-loop dynamics with:
           - Stabilized Thalamic Gate before L1: g = 1 + 0.5 * tanh(logits)
-          - Unified top-down prediction h_hat_k = W_fb_eff[k] @ zbb_{k+1} (Weight-Normalized)
+          - Unified top-down prediction h_hat_k = W_fb_eff[k] @ zbb_{k+1} (unit row-L2 norm)
+          - Phase-dependent ACh-like feedback gain (eff_fb_gain)
           - RMS-scaled residual error circulation:
               u_bot_{k+1} = zbb_k + err_beta * rms(zbb_k) * tanh(LN(zbb_k) - LN(h_hat_k))
           - Optional long-range skip feedback L_top -> phn_layer_idx
@@ -531,6 +521,7 @@ class BiCycleHCPv2Network(nn.Module):
         B, n_frames = mask_f.shape
         T = n_frames * R
         dev, dt = mask_f.device, mask_f.dtype
+        eff_fb_gain = cfg.fb_gain if fb_gain_override is None else float(fb_gain_override)
 
         m_seq_t = mask_f.repeat_interleave(R, dim=1).transpose(0, 1).contiguous()  # (T, B)
         valid_steps = m_seq_t.sum(dim=0, keepdim=True).t().clamp(min=1.0)         # (B, 1)
@@ -548,7 +539,7 @@ class BiCycleHCPv2Network(nn.Module):
             if (word_ids is not None and cfg.vocab_size > 0) else None
         )
 
-        # Effective transposed weight matrices (using full Weight-Normalized W_fb_eff)
+        # Effective transposed weight matrices (using unit row-norm Weight-Normalized W_fb_eff)
         w_rec_t = [(layer.w_rec * layer.rec_mask).t() for layer in self.layers]
         w_bot_t = [layer.w_bottom.t() for layer in self.layers]
         w_fb_t = [
@@ -595,7 +586,7 @@ class BiCycleHCPv2Network(nn.Module):
             gate_hist = None
             zbb_frame_sum = [torch.zeros((B, n_frames, H), device=dev, dtype=dt) for _ in range(L)]
 
-        use_err_circ = (cfg.err_beta > 0.0 and cfg.fb_gain > 0.0)
+        use_err_circ = (cfg.err_beta > 0.0 and eff_fb_gain > 0.0)
 
         for s in range(T):
             act = m_seq_t[s].unsqueeze(-1) > 0.5
@@ -633,9 +624,10 @@ class BiCycleHCPv2Network(nn.Module):
 
             # Step 2: Compute unified top-down predictions h_hat[k] = W_fb_eff[k] @ zbb[k+1]
             h_hat: List[Optional[torch.Tensor]] = [None for _ in range(L)]
-            for k in range(L - 1):
-                if w_fb_t[k] is not None and self.layers[k].fb_gain > 0.0:
-                    h_hat[k] = torch.matmul(zbb_curr[k + 1], w_fb_t[k])
+            if eff_fb_gain > 0.0:
+                for k in range(L - 1):
+                    if w_fb_t[k] is not None:
+                        h_hat[k] = torch.matmul(zbb_curr[k + 1], w_fb_t[k])
 
             # Step 3: Membrane & adaptation update across all layers
             for k in range(L):
@@ -677,8 +669,8 @@ class BiCycleHCPv2Network(nn.Module):
                 if save_for_eprop:
                     u_bot_hist[k][s] = u_bot_k
 
-                # Adjacent top-down feedback drive
-                I_fb = layer.fb_gain * h_hat[k] if h_hat[k] is not None else zeros_bh
+                # Adjacent top-down feedback drive (scaled by active phase gain)
+                I_fb = eff_fb_gain * h_hat[k] if h_hat[k] is not None else zeros_bh
 
                 # Long-range skip feedback drive (top layer -> phoneme layer)
                 if w_skip_t[k] is not None and layer.skip_gain > 0.0:
@@ -732,6 +724,7 @@ class BiCycleHCPv2Network(nn.Module):
         return {
             "h_100": h_100,
             "fr_hz": fr_hz,
+            "fb_gain_used": eff_fb_gain,
             "m_seq_t": m_seq_t,
             "valid_steps": valid_steps,
             "spike_counts": spike_counts,
@@ -768,7 +761,7 @@ def _multi_horizon_cpc_loss_and_grad(
     """
     Causal multi-horizon InfoNCE.
       - If `shared_lower_layer` is provided: uses `shared_lower_layer.get_effective_w_fb()`
-        (Unified FB-CPC with full Weight Normalization; autograd updates w_fb & g_fb).
+        (Unified FB-CPC with unit row-L2 Weight Normalization; autograd projects gradients to w_fb).
       - Otherwise: uses `pred_heads[h_idx]` per horizon (e.g. L1 fbank CPC).
     """
     B, T_f, _ = h_k.shape
@@ -966,8 +959,8 @@ def _accumulate_local_eprop_grads(
 ) -> None:
     """
     Computes exact layer-local e-prop gradients for all active synapses in `dyn`
-    and ACCUMULATES them into `.grad`. For Weight-Normalized W_fb = g_fb * w_hat,
-    computes exact gradients for both `g_fb` (magnitude) and `w_fb` (tangent direction).
+    and ACCUMULATES them into `.grad`. For unit row-norm Weight-Normalized W_fb,
+    applies the exact tangent-space Jacobian projection scaled by `dyn["fb_gain_used"]`.
     """
     cfg = model.cfg
     L = model.n_layers
@@ -991,6 +984,7 @@ def _accumulate_local_eprop_grads(
 
     for k in range(L):
         layer = model.layers[k]
+        fb_gain_used = float(dyn.get("fb_gain_used", layer.fb_gain))
         Mv = layer.compute_local_eprop_adjoint(
             d_h_frame=d_h_list[k],
             m_seq_t=m_seq_t,
@@ -1037,9 +1031,9 @@ def _accumulate_local_eprop_grads(
             _add_grad(model.w_gate_top, torch.matmul(delta_g.t(), ztop_prev))
             _add_grad(model.b_gate, delta_g.sum(dim=0))
 
-        # 4) Adjacent top-down feedback weights (Full WeightNorm: W_eff = g_fb * w_hat)
-        if layer.w_fb is not None and layer.fb_gain > 0.0:
-            g_fb_eff = layer.fb_gain * torch.matmul(
+        # 4) Adjacent top-down feedback weights (unit row-norm WeightNorm + active phase gain)
+        if layer.w_fb is not None and fb_gain_used > 0.0:
+            g_fb_eff = fb_gain_used * torch.matmul(
                 Mv_shift.t(), zbb_hist[k + 1][:-1].reshape((T - 1) * B, H)
             )
             if layer.fb_mask is not None:
@@ -1050,19 +1044,7 @@ def _accumulate_local_eprop_grads(
                 row_norm = w_masked.norm(dim=-1, keepdim=True).clamp(min=1e-6)
                 w_hat = w_masked / row_norm
                 dot = (g_fb_eff * w_hat).sum(dim=-1, keepdim=True)
-
-                if layer.g_fb is not None:
-                    g_clamped = layer.g_fb.clamp(min=layer.fb_g_min, max=layer.fb_g_max)
-                    # Gradient wrt learnable row scale g_fb (zeroed if active mask is empty)
-                    g_scale_grad = dot
-                    if layer.fb_mask is not None:
-                        active = layer.fb_mask.sum(dim=-1, keepdim=True) > 0
-                        g_scale_grad = torch.where(active, g_scale_grad, torch.zeros_like(g_scale_grad))
-                    _add_grad(layer.g_fb, g_scale_grad)
-                    g_fb = g_clamped * (g_fb_eff - dot * w_hat) / row_norm
-                else:
-                    g_fb = (g_fb_eff - dot * w_hat) / row_norm
-
+                g_fb = (g_fb_eff - dot * w_hat) / row_norm
                 if layer.fb_mask is not None:
                     g_fb = g_fb * layer.fb_mask
             else:
@@ -1119,8 +1101,6 @@ def _step_and_remask(
             layer.w_rec.mul_(layer.rec_mask)
             if layer.w_fb is not None and layer.fb_mask is not None:
                 layer.w_fb.mul_(layer.fb_mask)
-            if layer.g_fb is not None:
-                layer.g_fb.clamp_(min=layer.fb_g_min, max=layer.fb_g_max)
             if layer.w_skip is not None and layer.skip_mask is not None:
                 layer.w_skip.mul_(layer.skip_mask)
 
@@ -1174,7 +1154,7 @@ def run_batch_bicycle_hcp_v2(
         optimizer.zero_grad(set_to_none=True)
 
     # -------------------------------------------------------------------------
-    # Pass 1: Phase B (Sleep / Concept-Driven Top-Down Generation; audio = 0)
+    # Pass 1: Phase B (Sleep / Concept-Driven Top-Down Generation; audio = 0, gain = fb_gain_b)
     # -------------------------------------------------------------------------
     dyn_b = None
     h_lang: Optional[List[torch.Tensor]] = None
@@ -1186,12 +1166,13 @@ def run_batch_bicycle_hcp_v2(
             word_ids=w_ids_dev,
             mask_f=mask_dev,
             save_for_eprop=train,
+            fb_gain_override=cfg.fb_gain_b,
         )
         h_lang = dyn_b["h_100"]  # type: ignore
         fr_b = dyn_b["fr_hz"]    # type: ignore
 
     # -------------------------------------------------------------------------
-    # Pass 2: Phase A (Wake / Audio Recognition; discrete ports = 0)
+    # Pass 2: Phase A (Wake / Audio Recognition; discrete ports = 0, gain = fb_gain)
     # -------------------------------------------------------------------------
     dyn_a = model.forward_dynamics(
         audio_features=feats_dev,
@@ -1199,6 +1180,7 @@ def run_batch_bicycle_hcp_v2(
         word_ids=None,
         mask_f=mask_dev,
         save_for_eprop=train,
+        fb_gain_override=cfg.fb_gain,
     )
     h_aud: List[torch.Tensor] = dyn_a["h_100"]  # type: ignore
     fr_a: List[float] = dyn_a["fr_hz"]          # type: ignore
@@ -1445,8 +1427,6 @@ def run_batch_bicycle_hcp_v2(
     cpc_a_mid_acc_avg = float(np.mean(cpc_a_mid_accs)) if cpc_a_mid_accs else 0.0
     upper_a2b_loss = float(np.mean(align_a2b_losses[1:])) if L > 1 else align_a2b_losses[0]
     upper_a2b_acc = float(np.mean(align_a2b_accs[1:])) if L > 1 else align_a2b_accs[0]
-    g_fb_vals = [float(layer.g_fb.mean().item()) for layer in model.layers if layer.g_fb is not None]
-    g_fb_mean = float(np.mean(g_fb_vals)) if g_fb_vals else 1.0
 
     return {
         "cpc_b_loss": cpc_b_loss_avg,
@@ -1466,7 +1446,6 @@ def run_batch_bicycle_hcp_v2(
         "cls_acc39": cls_acc39_val,
         "ntp_loss": ntp_loss_val,
         "ntp_acc": ntp_acc_val,
-        "g_fb_mean": g_fb_mean,
         "fr_a_l1": fr_a[0],
         "fr_a_mid": fr_a[min(1, L - 1)],
         "fr_a_top": fr_a[L - 1],
@@ -1491,8 +1470,8 @@ def run_batch_phase_c_text(
 ) -> Dict[str, float]:
     """
     Phase C (Text-Only Local E-prop Training for Stage 2):
-      Pure Sleep phase without audio pairs. Drives top layers with discrete token IDs
-      (+ optional G2P phonemes) via L4 NTP and top-down unified FB-CPC.
+      Pure Sleep phase without audio pairs (uses fb_gain_b). Drives top layers with
+      discrete token IDs (+ optional G2P phonemes) via L4 NTP and top-down unified FB-CPC.
     """
     cfg = model.cfg
     L = model.n_layers
@@ -1514,6 +1493,7 @@ def run_batch_phase_c_text(
         word_ids=w_ids_dev,
         mask_f=mask_dev,
         save_for_eprop=train,
+        fb_gain_override=cfg.fb_gain_b,
     )
     h_c: List[torch.Tensor] = dyn_c["h_100"]  # type: ignore
     fr_c: List[float] = dyn_c["fr_hz"]        # type: ignore
@@ -1606,7 +1586,7 @@ def run_epoch(
                 f"B[TD:{res['td_aud_loss']:.2f}({res['td_aud_acc']*100:.1f}%),CPC:{res['cpc_b_loss']:.2f}({res['cpc_b_acc']*100:.1f}%)] | "
                 f"A[A2B:{res['align_a2b_loss']:.2f}({res['align_a2b_acc']*100:.1f}%),L1:{res['cpc_l1_acc']*100:.1f}%,Cls39:{res['cls_acc39']*100:.1f}%] | "
                 f"FR_A({res['fr_a_l1']:.0f},{res['fr_a_mid']:.0f},{res['fr_a_top']:.0f}) "
-                f"FR_B({res['fr_b_l1']:.0f},{res['fr_b_mid']:.0f},{res['fr_b_top']:.0f}) gFB={res['g_fb_mean']:.2f}"
+                f"FR_B({res['fr_b_l1']:.0f},{res['fr_b_mid']:.0f},{res['fr_b_top']:.0f})"
             )
 
     summary = {k: v / max(1, n_b) for k, v in acc.items()}
@@ -1637,9 +1617,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--tau_alif_max", type=float, default=300.0)
     parser.add_argument("--tau_d_min", type=float, default=5.0)
     parser.add_argument("--tau_d_max", type=float, default=5.0)
-    parser.add_argument("--fb_gain", type=float, default=1.0)
-    parser.add_argument("--fb_g_min", type=float, default=0.5)
-    parser.add_argument("--fb_g_max", type=float, default=3.0)
+    parser.add_argument(
+        "--fb_gain_a", "--fb_gain", dest="fb_gain", type=float, default=0.3,
+        help="Top-down feedback gain for Phase A (Wake) and inference.",
+    )
+    parser.add_argument(
+        "--fb_gain_b", type=float, default=0.8,
+        help="Top-down feedback gain for Phase B (Sleep) and Phase C (text-only).",
+    )
     parser.add_argument("--skip_gain", type=float, default=0.0, help=">0 enables long-range skip FB (top->phn_layer)")
     parser.add_argument("--err_beta", type=float, default=0.2, help="RMS-scaled error circulation gain")
     parser.add_argument("--phn_in_gain", type=float, default=1.5)
@@ -1669,7 +1654,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--lambda_ntp", type=float, default=1.0)
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--batch_size", type=int, default=16)
-    parser.add_argument("--lr", type=float, default=0.001)
+    parser.add_argument("--lr", type=float, default=0.0005)
     parser.add_argument("--lr_decay_every", type=int, default=7)
     parser.add_argument("--lr_decay", type=float, default=0.5)
     parser.add_argument("--weight_decay", type=float, default=1e-5)
@@ -1723,8 +1708,7 @@ def main() -> None:
             rec_sparsity=args.rec_sparsity,
             fb_sparsity=args.fb_sparsity,
             fb_gain=args.fb_gain,
-            fb_g_min=args.fb_g_min,
-            fb_g_max=args.fb_g_max,
+            fb_gain_b=args.fb_gain_b,
             skip_gain=args.skip_gain,
             err_beta=args.err_beta,
             phn_in_gain=args.phn_in_gain,
@@ -1780,8 +1764,8 @@ def main() -> None:
         print(
             f"Initialized Concept-Driven BiCycle-HCP v2.2 {cfg.n_layers}L{cfg.n_hidden} on {device} | "
             f"encoder_nonzero={p_info['encoder_nonzero']:,} ({p_info['encoder_nonzero']/1e6:.2f}M) | "
-            f"fb_sp={cfg.fb_sparsity}, fb_gain={cfg.fb_gain}, wnorm={cfg.fb_weight_norm}(g=[{cfg.fb_g_min},{cfg.fb_g_max}]), "
-            f"err_beta={cfg.err_beta}(rms), gate={cfg.use_thalamic_gate}(tanh), proj={cfg.align_use_proj} | "
+            f"fb_sp={cfg.fb_sparsity}, fb_gain=(A:{cfg.fb_gain},B:{cfg.fb_gain_b}), wnorm={cfg.fb_weight_norm}(unit), "
+            f"err_beta={cfg.err_beta}(rms), gate={cfg.use_thalamic_gate}(tanh), proj={cfg.align_use_proj}, lr={args.lr:.2e} | "
             f"B(td={cfg.lambda_td_aud},cpc={cfg.lambda_cpc_b},b2a={cfg.lambda_align_b2a}) "
             f"A(a2b={cfg.lambda_align_a2b}[l1x{cfg.align_l1_scale},w={cfg.align_a2b_warmup_epochs}],l1={cfg.lambda_cpc_l1},mid={cfg.lambda_cpc_a_mid},cls={cfg.lambda_cls}) | "
             f"tau_mem={[round(x,1) for x in cfg.tau_mems]}, tau_alif={[round(x,1) for x in cfg.tau_alifs]}, tau_d={[round(x,1) for x in cfg.tau_ds]}"
@@ -1789,7 +1773,7 @@ def main() -> None:
 
     meta = {
         "created_at": datetime.now().isoformat(timespec="seconds"),
-        "task": "bicycle_hcp_v2_2_concept_driven_wakesleep_wnorm",
+        "task": "bicycle_hcp_v2_2_concept_driven_wakesleep_ach_gain",
         "timit_dir": os.path.abspath(args.timit_dir),
         "params": p_info,
         "epochs": args.epochs,
@@ -1851,7 +1835,7 @@ def main() -> None:
             f"A[A2B:{tr['align_a2b_acc']*100:.1f}%,L1:{tr['cpc_l1_acc']*100:.1f}%,Cls39:{tr['cls_acc39']*100:.1f}%] | "
             f"Dev B[TD:{dv['td_aud_acc']*100:.1f}%,CPC:{dv['cpc_b_acc']*100:.1f}%] "
             f"A[A2B:{dv['align_a2b_acc']*100:.1f}%,L1:{dv['cpc_l1_acc']*100:.1f}%,Cls39:{dv['cls_acc39']*100:.1f}%] "
-            f"(score={dev_score:.3f}, gFB={dv['g_fb_mean']:.2f}) {'[BEST]' if is_best else ''}"
+            f"(score={dev_score:.3f}) {'[BEST]' if is_best else ''}"
         )
 
     print(f"\n[Done] Best checkpoint saved to: {os.path.join(args.save_dir, 'best_model.pt')} (best_score={best_score:.4f})")

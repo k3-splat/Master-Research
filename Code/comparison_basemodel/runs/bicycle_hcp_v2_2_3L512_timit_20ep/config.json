@@ -1,13 +1,13 @@
 {
-  "created_at": "2026-12-31T22:37:50",
-  "task": "bicycle_hcp_v2_2_concept_driven_wakesleep_wnorm",
+  "created_at": "2027-01-01T00:15:47",
+  "task": "bicycle_hcp_v2_2_concept_driven_wakesleep_ach_gain",
   "timit_dir": "/home/keitaro-sunagawa/Master-Research/Code/HP_E-prop/data/processed/timit_v1",
   "params": {
-    "encoder_nonzero": 1348108
+    "encoder_nonzero": 1347084
   },
   "epochs": 20,
   "batch_size": 16,
-  "lr": 0.001,
+  "lr": 0.0005,
   "config": {
     "n_in": 123,
     "n_phonemes": 61,
@@ -20,9 +20,8 @@
     "rec_sparsity": 0.9,
     "fb_sparsity": 0.0,
     "skip_sparsity": 0.95,
-    "fb_gain": 1.0,
-    "fb_g_min": 0.5,
-    "fb_g_max": 3.0,
+    "fb_gain": 0.3,
+    "fb_gain_b": 0.8,
     "skip_gain": 0.0,
     "err_beta": 0.2,
     "phn_in_gain": 1.5,
