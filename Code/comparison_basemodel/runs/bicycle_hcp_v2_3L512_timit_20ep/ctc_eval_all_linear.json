@@ -1,0 +1,28 @@
+{
+  "checkpoint": "/home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/runs/bicycle_hcp_v2_3L512_timit_20ep/best_model.pt",
+  "untrained": false,
+  "layer": "all",
+  "readout": "linear",
+  "input_layernorm": true,
+  "best_epoch": 31,
+  "dev_greedy_per39": 53.3442088091354,
+  "test_greedy_per39": 55.47823714012826,
+  "dev_beam_per39": 46.87112561174551,
+  "test_beam_per39": 49.160867785509616,
+  "beam_width": 10,
+  "train_fr_hz": {
+    "fr_l1_hz": 41.326679676384124,
+    "fr_l2_hz": 7.441995215896533,
+    "fr_l3_hz": 21.58678656855187
+  },
+  "dev_fr_hz": {
+    "fr_l1_hz": 40.80819457769394,
+    "fr_l2_hz": 7.468394190073013,
+    "fr_l3_hz": 21.66540078818798
+  },
+  "test_fr_hz": {
+    "fr_l1_hz": 41.055855030814804,
+    "fr_l2_hz": 7.488098616401355,
+    "fr_l3_hz": 21.647231963773567
+  }
+}
