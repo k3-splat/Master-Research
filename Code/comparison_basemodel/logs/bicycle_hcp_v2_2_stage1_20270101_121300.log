@@ -1,0 +1,35 @@
+nohup: 入力を無視します
+======================================================================
+[START] 2027-01-01 12:13:00
+  REPO_ROOT            : /home/keitaro-sunagawa/Master-Research
+  MODEL_NAME           : bicycle_hcp_v2_2_3L512_timit_20ep
+  CUDA_VISIBLE_DEVICES : 0
+  SAVE_DIR             : /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/runs/bicycle_hcp_v2_2_3L512_timit_20ep
+  FEAT_OUT_DIR         : /home/keitaro-sunagawa/Master-Research/Code/comparison_basemodel/data/features_50hz
+======================================================================
+
+>>> [Step 1/7] Training Strict Wake-Sleep BiCycle-HCP v2.2 ... (12:13:00)
+/home/keitaro-sunagawa/anaconda3/envs/podcastECoG/lib/python3.12/site-packages/torch/cuda/__init__.py:654: UserWarning: Can't initialize NVML
+  warnings.warn("Can't initialize NVML")
+Initialized Strict Wake-Sleep BiCycle-HCP v2.2 3L512 on cuda | encoder_nonzero=1,347,084 (1.35M) | strict_ws=True, fb_sp=0.0, fb_gain=(A:0.3,B:0.8), wnorm=True(unit), err_beta=0.2(rms), gate=True(tanh), proj=False, lr=5.00e-04 | B(td=1.0,cpc=1.0,b2a=0.0) A(a2b=1.0[l1x0.25,w=2],l1=1.0,mid=0.0,cls=0.5) | tau_mem=[10.0, 20.0, 40.0], tau_alif=[100.0, 173.2, 300.0], tau_d=[5.0, 5.0, 5.0]
+
+--- Epoch 01/20 (lr=5.00e-04, a2b_w=0.33) ---
+    [0050/0231] (4.34s/b) | B[TD:3.60(5.8%),CPC:3.34(7.9%)] | A[A2B:3.44(6.6%),L1:5.0%,Cls39:6.4%] | FR_A(71,20,31) FR_B(24,25,32)
+    [0100/0231] (4.44s/b) | B[TD:3.50(5.6%),CPC:3.36(7.3%)] | A[A2B:3.40(6.7%),L1:6.0%,Cls39:8.8%] | FR_A(71,19,39) FR_B(24,24,31)
+    [0150/0231] (4.46s/b) | B[TD:3.49(6.3%),CPC:3.38(7.5%)] | A[A2B:3.44(6.1%),L1:8.3%,Cls39:8.4%] | FR_A(69,18,44) FR_B(24,25,31)
+    [0200/0231] (4.46s/b) | B[TD:3.57(5.6%),CPC:3.55(7.7%)] | A[A2B:3.40(7.1%),L1:9.2%,Cls39:7.5%] | FR_A(70,16,44) FR_B(25,25,30)
+    [0231/0231] (4.47s/b) | B[TD:3.65(6.5%),CPC:3.39(11.7%)] | A[A2B:3.47(6.2%),L1:11.6%,Cls39:7.2%] | FR_A(69,16,47) FR_B(20,23,30)
+Epoch 01/20 (18.21 min) | Train B[TD:5.8%,CPC:8.7%] A[A2B:6.4%,L1:7.1%,Cls39:8.0%] | Dev B[TD:6.8%,CPC:10.7%] A[A2B:6.8%,L1:10.6%,Cls39:8.7%] (score=10.498) [BEST]
+
+--- Epoch 02/20 (lr=5.00e-04, a2b_w=0.67) ---
+    [0050/0231] (4.48s/b) | B[TD:3.38(7.3%),CPC:3.27(12.3%)] | A[A2B:3.41(7.9%),L1:11.4%,Cls39:9.0%] | FR_A(69,18,54) FR_B(16,22,30)
+    [0100/0231] (4.47s/b) | B[TD:3.44(6.8%),CPC:3.26(13.1%)] | A[A2B:3.43(7.3%),L1:12.4%,Cls39:8.0%] | FR_A(68,15,50) FR_B(15,21,30)
+    [0150/0231] (4.49s/b) | B[TD:3.36(6.7%),CPC:3.19(13.7%)] | A[A2B:3.40(7.3%),L1:12.5%,Cls39:9.3%] | FR_A(67,17,56) FR_B(15,21,30)
+    [0200/0231] (4.48s/b) | B[TD:3.38(6.8%),CPC:3.25(11.9%)] | A[A2B:3.43(6.6%),L1:12.6%,Cls39:7.2%] | FR_A(67,14,52) FR_B(15,20,29)
+    [0231/0231] (4.48s/b) | B[TD:3.53(3.6%),CPC:3.49(5.0%)] | A[A2B:3.33(6.7%),L1:14.7%,Cls39:9.6%] | FR_A(67,15,54) FR_B(38,31,29)
+Epoch 02/20 (18.25 min) | Train B[TD:6.5%,CPC:12.0%] A[A2B:7.2%,L1:12.3%,Cls39:9.0%] | Dev B[TD:3.9%,CPC:5.6%] A[A2B:6.6%,L1:15.2%,Cls39:9.5%] (score=10.398) [BEST]
+
+--- Epoch 03/20 (lr=5.00e-04, a2b_w=1.00) ---
+    [0050/0231] (4.45s/b) | B[TD:3.46(4.8%),CPC:3.48(6.0%)] | A[A2B:3.37(7.5%),L1:16.6%,Cls39:10.4%] | FR_A(65,16,57) FR_B(37,32,29)
+    [0100/0231] (4.50s/b) | B[TD:3.46(5.7%),CPC:3.45(6.7%)] | A[A2B:3.43(6.3%),L1:16.7%,Cls39:9.0%] | FR_A(64,14,56) FR_B(36,31,29)
+Ctrl+C
